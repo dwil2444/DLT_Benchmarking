@@ -1,0 +1,71 @@
+ROOT_DIR := $(shell pwd)
+export OMP_NUM_THREADS := $(shell expr $(shell nproc) / 2)
+export CUDA_VISIBLE_DEVICES := $(shell seq -s, 0 $(shell nvidia-smi --query-gpu=name --format=csv,noheader | wc -l | awk '{print $$1 - 1}'))
+
+
+OUTPUT_DIR := $(ROOT_DIR)/outputs
+LOG_DIR := $(ROOT_DIR)/logs
+
+DATASET_NAME ?= asset
+
+
+PYTHON := $(shell which python) # set to active venv
+
+
+init_dirs:
+	mkdir -p "$(OUTPUT_DIR)"
+	mkdir -p "$(LOG_DIR)"
+
+
+dlt_cefr_eval: init_dirs
+	@echo "Generating DLT vs CEFR Stratification"
+	$(PYTHON) -m evaluations.cefr_ranking --dataset_split "train" \
+		--plot_file "$(OUTPUT_DIR)/dlt_cefr.pdf" > $(LOG_DIR)/ecr.log 2> $(LOG_DIR)/ecr.err
+	@convert "$(OUTPUT_DIR)/dlt_cefr.pdf" "$(ROOT_DIR)/temp.png"
+	@open "$(ROOT_DIR)/temp.png" &
+
+
+wikiauto_eval: init_dirs
+	@echo "Generating Evaluations on WikiAuto Dataset"
+	PLOT_FILE="$(OUTPUT_DIR)/wa_eval.pdf"; \
+	$(PYTHON) -m evaluations.wikiauto --split "train" \
+		--plot_file "$$PLOT_FILE" > $(LOG_DIR)/ewa.log 2> $(LOG_DIR)/ewa.err; \
+	convert "$$PLOT_FILE" "$(ROOT_DIR)/temp.png"; \
+	open "$(ROOT_DIR)/temp.png" &
+
+
+asset_eval: init_dirs
+	@echo "Generating Evaluations on ASSET Dataset"
+	PLOT_FILE="$(OUTPUT_DIR)/asset_eval.pdf"; \
+	$(PYTHON) -m evaluations.asset --split "train" \
+		--plot_file "$$PLOT_FILE" > $(LOG_DIR)/eas.log 2> $(LOG_DIR)/eas.err; \
+	convert "$$PLOT_FILE" "$(ROOT_DIR)/temp.png"; \
+	& open "$(ROOT_DIR)/temp.png" 
+
+
+dlt_vs_length:
+	@echo "Comparing DLT To Length"
+	$(PYTHON) -m evaluations.dlt_vs_length --split "train" > $(LOG_DIR)/edvl.log 2> $(LOG_DIR)/edvl.err; \
+
+# helper functions for preloading HF datasets and splits
+benchmark: init_dirs
+	@echo "Evaluating all Metrics"
+	$(PYTHON) -m evaluations.benchmark_syntactic_metrics --dataset_name "$(DATASET_NAME)" \
+		--split "validation" > $(LOG_DIR)/all.log 2> $(LOG_DIR)/all.err
+	exit
+
+default: all
+
+
+clean:
+	find . -type d -name "*__pycache__*" | xargs -I {} rm -rf {}
+	rm -rf *.png *.pdf *.err *.log
+	rm -rf $(LOG_DIR)
+	rm -rf $(OUTPUT_DIR)
+
+
+# TODO: add datset for CEFR-SP
+#TODO: add dataloader for NEWSELA
+# TODO: experiments for stratification
+# TODO: Compare to length and SARI as baselines
+# TODO: Read - Automated Text Simplification: A Survey
