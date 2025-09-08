@@ -51,7 +51,10 @@ dlt_vs_length:
 benchmark: init_dirs
 	@echo "Evaluating all Metrics"
 	$(PYTHON) -m evaluations.benchmark_syntactic_metrics --dataset_name "$(DATASET_NAME)" \
+		--plot_file "$(OUTPUT_DIR)/$(DATASET_NAME)_metrics_correlation.pdf" \
+		--output_csv "$(OUTPUT_DIR)/$(DATASET_NAME)_metrics_correlation.csv" \
 		--split "validation" > $(LOG_DIR)/all.log 2> $(LOG_DIR)/all.err
+		
 	exit
 
 default: all
@@ -59,13 +62,9 @@ default: all
 
 clean:
 	find . -type d -name "*__pycache__*" | xargs -I {} rm -rf {}
+	find . -type f -name "*.json" | xargs -I {} rm -rf {}
 	rm -rf *.png *.pdf *.err *.log
 	rm -rf $(LOG_DIR)
 	rm -rf $(OUTPUT_DIR)
 
-
-# TODO: add datset for CEFR-SP
-#TODO: add dataloader for NEWSELA
-# TODO: experiments for stratification
-# TODO: Compare to length and SARI as baselines
-# TODO: Read - Automated Text Simplification: A Survey
+# TODO: CO-Reference and SRL-QA on syntactically complex bins per metric

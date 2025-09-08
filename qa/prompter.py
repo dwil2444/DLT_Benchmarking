@@ -1,0 +1,83 @@
+# qa/prompter.py
+from qa.promptbuilder import ChatPromptBuilder
+from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
+import torch
+from typing import Dict, List, Union
+from utils.logger import CustomLogger
+from utils.misc import GetDevice
+
+logger = CustomLogger(__name__).logger
+
+
+class QAPrompter:
+    def __init__(self, model_name: str, kshot: int = 0):
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        self.tokenizer.pad_token = self.tokenizer.eos_token
+        self.model = AutoModelForCausalLM.from_pretrained(
+            model_name,
+            torch_dtype=torch.float16,
+            device_map="auto",
+            quantization_config=BitsAndBytesConfig(load_in_8bit=True)
+        )
+        self.model.eval()
+        self.device = GetDevice()
+        self.kshot = kshot
+        self.allow_system = not model_name.startswith("google/gemma")
+
+    def build_prompt(self, example) -> List[Dict[str, str]]:
+        pb = ChatPromptBuilder(allow_system=self.allow_system)
+
+        if self.allow_system:
+            pb.system(example.instruction + "\n")
+            pb.user(f"Question:\n{example.question}\n")
+        else:
+            # Fallback: embed instruction into user message
+            pb.user(example.instruction + "\n\nQuestion:\n" + example.question)
+
+        if self.kshot > 0:
+            pass  # TODO: ICL support
+
+        return pb.build()
+
+    def add_demos_to_messages(self, instruction: str,
+                              demos: Union[None, List[Dict[str, str]]] = None) -> ChatPromptBuilder:
+        if not demos:
+            raise ValueError("There are no ICL examples in the demos list")
+
+        builder = ChatPromptBuilder(allow_system=self.allow_system)
+        if self.allow_system:
+            builder.system(instruction)
+        else:
+            builder.user(instruction)
+
+        for demo in demos:
+            builder.user(demo["input"]).assistant(demo["output"])
+        return builder
+
+    @torch.no_grad()
+    def run(self, example, max_new_tokens=1024, temperature=None,) -> str:
+
+
+        prompt_text = self.build_prompt(example)
+        input_data = self.tokenizer.apply_chat_template(
+            prompt_text,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True
+        ).to(self.model.device)
+
+        input_ids = input_data["input_ids"]
+        attention_mask = input_data["attention_mask"]
+
+        gen_outputs = self.model.generate(
+            input_ids=input_ids,
+            pad_token_id=self.tokenizer.eos_token_id,
+            attention_mask=attention_mask,
+            max_new_tokens=max_new_tokens,
+            eos_token_id=[self.tokenizer.eos_token_id],
+            temperature=temperature,
+            top_k=None,
+            do_sample=False,
+        )
+        s = gen_outputs[0][input_ids.shape[-1]:]
+        return self.tokenizer.decode(s, skip_special_tokens=True)

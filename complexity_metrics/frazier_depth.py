@@ -1,6 +1,9 @@
 import spacy
 import benepar
 from nltk import Tree
+from utils.logger import CustomLogger
+logger = CustomLogger(__name__)
+
 
 # Load spaCy
 nlp = spacy.load("en_core_web_sm")

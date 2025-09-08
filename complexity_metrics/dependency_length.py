@@ -1,4 +1,7 @@
 import spacy
+from utils.logger import CustomLogger
+logger = CustomLogger(__name__)
+
 
 nlp = spacy.load("en_core_web_sm")
 
