@@ -54,6 +54,13 @@ benchmark: init_dirs
 		--split "validation" > $(LOG_DIR)/all.log 2> $(LOG_DIR)/all.err
 	exit
 
+
+compute_CEFR_complexities_cg:
+	$(PYTHON) -m evaluations.CEFR_complexity_metric_eval.compute_complexity_scores \
+	--infile_path "evaluations/CEFR_complexity_metric_eval/combined_filtered_CEFR_sentences.json" \
+	--outfile_path "evaluations/CEFR_complexity_metric_eval/length_scored_sentences.json" \
+	--complexity_metric "length"
+
 default: all
 
 
