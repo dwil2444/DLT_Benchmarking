@@ -65,7 +65,7 @@ def compute_dlt_complexity_normalized(text: str):
         "normalized_storage": normalized_storage,
         "normalized_integration": normalized_integration,
         "discourse": discourse_total,
-        "total": normalized_storage + normalized_integration
+        "total": normalized_storage + normalized_integration + discourse_total
     }
 
 

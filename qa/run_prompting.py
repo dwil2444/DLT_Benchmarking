@@ -38,6 +38,7 @@ def answer_questions(input_json: str,
         logger.info("="*100)
         results.append({
             "id": example.id,
+            "context": example.context,
             "question": example.question,
             "gold_answer": example.gold_answers,
             "model_response": response,

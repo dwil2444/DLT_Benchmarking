@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+from typing import List, Dict, Any, Union
+from tqdm import tqdm
+import numpy as np
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+from fire import Fire
+from utils.logger import CustomLogger
+from dlt.complexity import compute_dlt_complexity_normalized
+from complexity_metrics.tunit_length import compute_mean_tunit_length
+from complexity_metrics.dependency_length import compute_mean_dependency_length
+from complexity_metrics.num_sub_clauses import count_subordinate_clauses
+
+
+logger = CustomLogger(__name__)
+
+
+def compute_dlt(text: str) -> float:
+    return compute_dlt_complexity_normalized(text)["total"]
+
+
+def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
+    """Helper to safely compute a metric with logging."""
+    try:
+        return float(func(text))
+    except Exception as e:
+        logger.error(f"{key} failed on: {text[:80]}... ({e})")
+        return default
+
+
+def compute_all_metrics(text: str) -> dict:
+    """Compute dependency-based syntactic complexity metrics for a single sentence."""
+    return {
+        "dlt": safe_compute(compute_dlt, text, "DLT"),
+        "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
+        "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
+        "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
+        "length": safe_compute(lambda t: len(t.split()), text, "Length"),
+    }
+
+
+def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
+    """
+    Load a list of records from JSON or JSONL.
+    Each record must contain: id, question/context (configurable), gold_answer, model_response.
+    """
+    path = Path(path)
+    with path.open("r", encoding="utf-8") as f:
+        first = f.read(1)
+        f.seek(0)
+        # JSON array
+        if first == "[":
+            data = json.load(f)
+        else:
+            # JSONL
+            data = [json.loads(line) for line in f if line.strip()]
+    if not isinstance(data, list):
+        raise ValueError("Input must be a JSON array or JSONL with one JSON object per line.")
+    return data
+
+
+def normalize_text(s: str) -> str:
+    return " ".join(s.strip().split()).lower()
+
+
+def is_correct(model_response: str, gold: Union[str, List[str]]) -> bool:
+    """
+    Exact-match accuracy (case/whitespace-insensitive).
+    gold can be a string or a list of strings.
+    """
+    if model_response is None:
+        return False
+    mr = normalize_text(str(model_response))
+    if isinstance(gold, list):
+        return any(mr == normalize_text(str(g)) for g in gold)
+    return mr == normalize_text(str(gold))
+
+
+def quantile_bins(series: pd.Series, n_bins: int) -> pd.Series:
+    """
+    Quantile binning with stable labels 1..n_bins.
+    If there are too many ties/duplicates, pandas.qcut may fail; fallback to rank-based bins.
+    """
+    try:
+        return pd.qcut(series, q=n_bins, labels=False, duplicates="drop") + 1
+    except ValueError:
+        # Fallback: rank then qcut on the rank
+        ranks = series.rank(method="average")
+        return pd.qcut(ranks, q=n_bins, labels=False, duplicates="drop") + 1
+
+
+def evaluate_per_bin(
+    input_path: str,
+    output_dir: str = "bin_eval_out",
+    text_field: str = "question",
+    n_bins: int = 10,
+    plot_filename: str = "accuracy_by_complexity_bins.png",
+    csv_filename: str = "bin_stats.csv",
+    title: str = "Accuracy vs. Complexity (Quantile Bins)",
+    palette: str = "deep",
+):
+    """
+    Evaluate accuracy per complexity bin for each metric and save a CSV + seaborn plot.
+
+    Args:
+      input_path: Path to JSON/JSONL with fields: id, <text_field>, gold_answer, model_response
+      output_dir: Directory to write CSV and plot
+      text_field: Which field to compute complexity on ("question" or "context")
+      n_bins: Number of quantile bins
+      plot_filename: Output PNG name
+      csv_filename: Output CSV name
+      title: Plot title
+      palette: seaborn palette name
+    """
+    os.makedirs(output_dir, exist_ok=True)
+    records = load_records(input_path)
+
+    rows = []
+    for rec in tqdm(records, desc="Evaluating LLM Responses"):
+        text = rec.get(text_field, "")
+        metrics = compute_all_metrics(text)
+        gold = rec.get("gold_answer", "")
+        pred = rec.get("model_response", "")
+        acc = is_correct(pred, gold)
+        base = {
+            "id": rec.get("id", None),
+            "text_field": text_field,
+            "gold": gold,
+            "pred": pred,
+            "correct": int(acc),
+        }
+        base.update(metrics)
+        rows.append(base)
+
+    df = pd.DataFrame(rows)
+
+    # Create quantile bins PER METRIC
+    metric_names = ["dlt", "tunit_len", "mdl", "sub_clause", "length"]
+    long_frames = []
+    for m in metric_names:
+        # Skip degenerate metric (all equal)
+        if df[m].nunique(dropna=True) <= 1:
+            logger.warning(f"Metric '{m}' is constant; skipping binning.")
+            continue
+        bins = quantile_bins(df[m], n_bins=n_bins)
+        tmp = df[["id", "correct", m]].copy()
+        tmp["metric"] = m
+        tmp["bin"] = bins.astype(int)
+        long_frames.append(tmp)
+
+    if not long_frames:
+        raise RuntimeError("All metrics were degenerate; no bins to evaluate.")
+
+    long_df = pd.concat(long_frames, ignore_index=True)
+
+    # Aggregate accuracy per (metric, bin)
+    agg = (
+        long_df.groupby(["metric", "bin"])
+        .agg(n=("correct", "size"), accuracy=("correct", "mean"), mean_score=("bin", "mean"))
+        .reset_index()
+    )
+    # Ensure bins are sorted numerically 1..n_bins within each metric (some metrics may have fewer bins after duplicates)
+    agg = agg.sort_values(by=["metric", "bin"]).reset_index(drop=True)
+
+    # Save CSV
+    csv_path = Path(output_dir) / csv_filename
+    agg.to_csv(csv_path, index=False)
+    logger.info(f"Saved bin stats to {csv_path}")
+
+    # Plot: accuracy vs. bin for each metric
+    sns.set(style="whitegrid")
+    plt.figure(figsize=(10, 6))
+    ax = sns.lineplot(
+        data=agg,
+        x="bin",
+        y="accuracy",
+        hue="metric",
+        marker="o",
+        palette=palette,
+    )
+    ax.set_xlabel(f"Complexity Quantile Bin (1 = lowest {text_field} complexity)")
+    ax.set_ylabel("Accuracy")
+    ax.set_title(title)
+    ax.set_xticks(sorted(agg["bin"].unique()))
+    ax.set_ylim(0.0, 1.0)
+    ax.legend(title="Metric", loc="best")
+    plt.tight_layout()
+    plot_path = Path(output_dir) / plot_filename
+    plt.savefig(plot_path, dpi=200)
+    logger.info(f"Saved plot to {plot_path}")
+
+    # Also logger.info a quick table to stdout for convenience
+    logger.info("\n=== Accuracy by Metric & Bin ===")
+    logger.info(agg.to_string(index=False))
+
+
+def main(
+    input_path: str,
+    output_dir: str = "bin_eval_out",
+    text_field: str = "question",
+    n_bins: int = 10,
+    title: str = None,
+    palette: str = "deep",
+):
+    """
+    CLI entry that forwards to evaluate_per_bin with some defaults.
+    """
+    if title is None:
+        title = f"Accuracy vs. {text_field.capitalize()} Complexity (Quantile Bins)"
+    return evaluate_per_bin(
+        input_path=input_path,
+        output_dir=output_dir,
+        text_field=text_field,
+        n_bins=int(n_bins),
+        title=title,
+        palette=palette,
+    )
+
+
+if __name__ == "__main__":
+    Fire(main)

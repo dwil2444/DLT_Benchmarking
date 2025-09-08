@@ -7,12 +7,14 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 LOG_DIR := $(ROOT_DIR)/logs
 
 DATASET_NAME ?= asset
+MODEL ?= meta-llama/Meta-Llama-3-8B-Instruct
+MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 
 
 PYTHON := $(shell which python) # set to active venv
 
 
-init_dirs:
+init_dirs: clean
 	mkdir -p "$(OUTPUT_DIR)"
 	mkdir -p "$(LOG_DIR)"
 
@@ -66,16 +68,31 @@ compute_CEFR_complexities_cg:
 
 
 quoref_preprocessing: init_dirs
+	@echo "Preprocessing allenai/quoref"
 	$(PYTHON) -m data.preprocessing.quoref --outfname "$(ROOT_DIR)/data/quoref/eval.json" \
 		--split "validation" > $(LOG_DIR)/dpq.log 2> $(LOG_DIR)/dpq.err
 
 
+quoref_qa: quoref_preprocessing
+	@echo "Running QA with model: $(MODEL_ID)"
+	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
+		--model_name "$(MODEL)" \
+		--output_json "$(OUTPUT_DIR)/quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
+
+quoref_bin_eval: 
+	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
+	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
+		--output_dir  "$(OUTPUT_DIR)" \
+		--text_field "question" \
+		--title "LLAMA Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err
+
+# try context then try both
 default: all
 
 
 clean:
 	find . -type d -name "*__pycache__*" | xargs -I {} rm -rf {}
-	# find . -type f -name "*.json" | xargs -I {} rm -rf {}
+	find $(ROOT_DIR)/data -type f -name "*.json" | xargs -I {} rm -rf {}
 	rm -rf *.png *.pdf *.err *.log
 	rm -rf $(LOG_DIR)
 	rm -rf $(OUTPUT_DIR)

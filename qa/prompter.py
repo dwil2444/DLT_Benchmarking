@@ -60,7 +60,7 @@ class QAPrompter:
         return builder
 
     @torch.no_grad()
-    def run(self, example, max_new_tokens=1024, temperature=None,) -> str:
+    def run(self, example, max_new_tokens=1024, temperature=None, ) -> str:
         prompt_text = self.build_prompt(example)
         input_data = self.tokenizer.apply_chat_template(
             prompt_text,
@@ -78,13 +78,11 @@ class QAPrompter:
             attention_mask=attention_mask,
             max_new_tokens=max_new_tokens,
             eos_token_id=[self.tokenizer.eos_token_id],
-            temperature=temperature,
             top_k=None,
             do_sample=False,
         )
         s = gen_outputs[0][input_ids.shape[-1]:]
         return self.tokenizer.decode(s, skip_special_tokens=True)
-
 
     def parse_qa_response(self, raw: str) -> str:
         """
@@ -105,5 +103,16 @@ class QAPrompter:
 
         # Clean tags like <span>...</span>
         answer = re.sub(r"</?span>", "", answer).strip()
+        answer = self.clean_answer(answer)
         return answer
 
+    def clean_answer(self, ans: str) -> str:
+        """
+        Normalize an extracted answer span by removing angle brackets
+        and trimming whitespace.
+        """
+        # Remove <...> wrappers
+        ans = re.sub(r"^<(.+)>$", r"\1", ans.strip())
+        # Also remove any nested tags like <span>...</span>
+        ans = re.sub(r"</?[^>]+>", "", ans)
+        return ans.strip()
