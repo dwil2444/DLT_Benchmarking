@@ -64,6 +64,12 @@ compute_CEFR_complexities_cg:
 	--outfile_path "evaluations/CEFR_complexity_metric_eval/length_scored_sentences.json" \
 	--complexity_metric "length"
 
+
+quoref_preprocessing: init_dirs
+	$(PYTHON) -m data.preprocessing.quoref --outfname "$(ROOT_DIR)/data/quoref/eval.json" \
+		--split "validation" > $(LOG_DIR)/dpq.log 2> $(LOG_DIR)/dpq.err
+
+
 default: all
 
 

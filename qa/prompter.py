@@ -1,6 +1,7 @@
 # qa/prompter.py
 from qa.promptbuilder import ChatPromptBuilder
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
+import re
 import torch
 from typing import Dict, List, Union
 from utils.logger import CustomLogger
@@ -26,14 +27,18 @@ class QAPrompter:
 
     def build_prompt(self, example) -> List[Dict[str, str]]:
         pb = ChatPromptBuilder(allow_system=self.allow_system)
-
         if self.allow_system:
             pb.system(example.instruction + "\n")
-            pb.user(f"Question:\n{example.question}\n")
+            pb.user(
+                f"Context:\n{example.context}\n\n"
+                f"Question:\n{example.question}\n"
+            )
         else:
-            # Fallback: embed instruction into user message
-            pb.user(example.instruction + "\n\nQuestion:\n" + example.question)
-
+            pb.user(
+                example.instruction + "\n\n"
+                                      f"Context:\n{example.context}\n\n"
+                                      f"Question:\n{example.question}"
+            )
         if self.kshot > 0:
             pass  # TODO: ICL support
 
@@ -56,8 +61,6 @@ class QAPrompter:
 
     @torch.no_grad()
     def run(self, example, max_new_tokens=1024, temperature=None,) -> str:
-
-
         prompt_text = self.build_prompt(example)
         input_data = self.tokenizer.apply_chat_template(
             prompt_text,
@@ -81,3 +84,26 @@ class QAPrompter:
         )
         s = gen_outputs[0][input_ids.shape[-1]:]
         return self.tokenizer.decode(s, skip_special_tokens=True)
+
+
+    def parse_qa_response(self, raw: str) -> str:
+        """
+        Extract answer span from LLM output without assuming valid JSON.
+        Looks for the 'answer' field or just grabs text inside quotes/brackets.
+        """
+        # Try to find "answer": "..."
+        match = re.search(r'["\']answer["\']\s*:\s*["\'](.*?)["\']', raw)
+        if match:
+            answer = match.group(1)
+        else:
+            # fallback: strip to last quoted segment
+            match = re.findall(r'["\'](.*?)["\']', raw)
+            if match:
+                answer = match[-1]
+            else:
+                answer = raw.strip()
+
+        # Clean tags like <span>...</span>
+        answer = re.sub(r"</?span>", "", answer).strip()
+        return answer
+

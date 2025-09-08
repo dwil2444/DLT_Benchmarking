@@ -1,9 +1,10 @@
 
 
 class QAEntry:
-    def __init__(self, **kwargs):
+    def __init__(self, raw: dict):
         # assign every key as an attribute
-        for k, v in kwargs.items():
+        self.raw = raw
+        for k, v in raw.items():
             setattr(self, k, v)
 
     def to_dict(self):

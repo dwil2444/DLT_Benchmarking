@@ -18,7 +18,6 @@ def answer_questions(input_json: str,
 
     with open(input_json, 'r') as f:
         questions = json.load(f)
-
     prompter = QAPrompter(model_name)
     results = []
     logger.info("="*100)
@@ -34,6 +33,7 @@ def answer_questions(input_json: str,
             logger.error(f"Generation failed: {e}")
             response = "[GENERATION ERROR]"
             exit()
+        response = prompter.parse_qa_response(response)
         logger.info(f"Response: {response}")
         logger.info("="*100)
         results.append({
