@@ -69,7 +69,7 @@ default: all
 
 clean:
 	find . -type d -name "*__pycache__*" | xargs -I {} rm -rf {}
-	find . -type f -name "*.json" | xargs -I {} rm -rf {}
+	# find . -type f -name "*.json" | xargs -I {} rm -rf {}
 	rm -rf *.png *.pdf *.err *.log
 	rm -rf $(LOG_DIR)
 	rm -rf $(OUTPUT_DIR)
