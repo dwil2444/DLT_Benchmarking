@@ -16,7 +16,8 @@ nlp = spacy.load("en_core_web_sm")
 REFERENT_POS = {"NOUN", "PROPN", "NUM", "VERB"}
 
 
-def compute_dlt_complexity_normalized(text: str):
+def compute_dlt_complexity_normalized(text: str, 
+                                      full: bool=False):
     doc = nlp(text)
     token_count = len([t for t in doc if t.dep_ != "punct"])
     open_predictions = []
@@ -60,12 +61,14 @@ def compute_dlt_complexity_normalized(text: str):
     max_storage = max(storage_trace) if storage_trace else 0
     normalized_storage = max_storage / token_count if token_count else 0
     normalized_integration = integration_total / referent_count if referent_count else 0
-
+    total = normalized_storage + normalized_integration
+    if full:
+        total += discourse_total
     return {
         "normalized_storage": normalized_storage,
         "normalized_integration": normalized_integration,
         "discourse": discourse_total,
-        "total": normalized_storage + normalized_integration + discourse_total
+        "total": total
     }
 
 

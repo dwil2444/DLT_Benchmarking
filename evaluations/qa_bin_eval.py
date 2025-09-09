@@ -19,8 +19,14 @@ from complexity_metrics.num_sub_clauses import count_subordinate_clauses
 logger = CustomLogger(__name__)
 
 
-def compute_dlt(text: str) -> float:
-    return compute_dlt_complexity_normalized(text)["total"]
+def compute_dlt_core(text: str) -> float:
+    """Compute DLT-Core: storage + integration only."""
+    return compute_dlt_complexity_normalized(text, full=False)["total"]
+
+
+def compute_dlt_full(text: str) -> float:
+    """Compute DLT-Full: storage + integration + discourse cost."""
+    return compute_dlt_complexity_normalized(text, full=True)["total"]
 
 
 def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
@@ -35,12 +41,14 @@ def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
 def compute_all_metrics(text: str) -> dict:
     """Compute dependency-based syntactic complexity metrics for a single sentence."""
     return {
-        "dlt": safe_compute(compute_dlt, text, "DLT"),
+        "dlt_core": safe_compute(compute_dlt_core, text, "DLT-Core"),
+        "dlt_full": safe_compute(compute_dlt_full, text, "DLT-Full"),
         "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
         "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
         "length": safe_compute(lambda t: len(t.split()), text, "Length"),
     }
+
 
 
 def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
@@ -98,7 +106,7 @@ def evaluate_per_bin(
     output_dir: str = "bin_eval_out",
     text_field: str = "question",
     n_bins: int = 10,
-    plot_filename: str = "accuracy_by_complexity_bins.png",
+    plot_filename: str = "accuracy_by_complexity_bins.pdf",
     csv_filename: str = "bin_stats.csv",
     title: str = "Accuracy vs. Complexity (Quantile Bins)",
     palette: str = "deep",
@@ -139,7 +147,7 @@ def evaluate_per_bin(
     df = pd.DataFrame(rows)
 
     # Create quantile bins PER METRIC
-    metric_names = ["dlt", "tunit_len", "mdl", "sub_clause", "length"]
+    metric_names = ["dlt_core", "dlt_full", "tunit_len", "mdl", "sub_clause", "length"]
     long_frames = []
     for m in metric_names:
         # Skip degenerate metric (all equal)
@@ -190,7 +198,7 @@ def evaluate_per_bin(
     ax.legend(title="Metric", loc="best")
     plt.tight_layout()
     plot_path = Path(output_dir) / plot_filename
-    plt.savefig(plot_path, dpi=200)
+    plt.savefig(plot_path, format="pdf", bbox_inches="tight")           
     logger.info(f"Saved plot to {plot_path}")
 
     # Also logger.info a quick table to stdout for convenience

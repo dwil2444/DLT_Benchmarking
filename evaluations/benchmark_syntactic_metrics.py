@@ -14,31 +14,36 @@ from utils.logger import CustomLogger
 logger = CustomLogger(__name__)
 
 
-def compute_dlt(text: str) -> float:
-    return compute_dlt_complexity_normalized(text)["total"]
+def compute_dlt_core(text: str) -> float:
+    """Compute DLT-Core: storage + integration only."""
+    return compute_dlt_complexity_normalized(text, full=False)["total"]
+
+
+def compute_dlt_full(text: str) -> float:
+    """Compute DLT-Full: storage + integration + discourse cost."""
+    return compute_dlt_complexity_normalized(text, full=True)["total"]
 
 
 def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
     """Helper to safely compute a metric with logging."""
     try:
-        return func(text)
+        return float(func(text))
     except Exception as e:
-        logger.error(e)
-        logger.error(f"{key} failed on: {text[:50]}... ({e})")
+        logger.error(f"{key} failed on: {text[:80]}... ({e})")
         return default
 
 
 def compute_all_metrics(text: str) -> dict:
-    """
-    Compute dependency-based syntactic complexity metrics for a single sentence.
-    """
+    """Compute dependency-based syntactic complexity metrics for a single sentence."""
     return {
-        "dlt": safe_compute(compute_dlt, text, "DLT"),
+        "dlt_core": safe_compute(compute_dlt_core, text, "DLT-Core"),
+        "dlt_full": safe_compute(compute_dlt_full, text, "DLT-Full"),
         "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
         "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
         "length": safe_compute(lambda t: len(t.split()), text, "Length"),
     }
+
 
 
 def summarize_metrics(df: pd.DataFrame, metrics: list):
@@ -149,7 +154,7 @@ def benchmark_dataset(
     logger.info(f"Saved metrics to {output_csv}")
 
     # Summarize and plot
-    summarize_metrics(df, ["dlt", "mdl", "tunit_len", "length", "sub_clause"])
+    summarize_metrics(df, ["dlt_core", "dlt_full","mdl", "tunit_len", "length", "sub_clause"])
     plot_correlations(df, plot_file, dataset_name)
     delta_plot_file = plot_file.split(".pdf")[0] + "_deltas.pdf"
     plot_positive_deltas(df, delta_plot_file, dataset_name)
