@@ -1,9 +1,11 @@
 # ./data/loader.py
-
 from typing import List, Dict, Any
 from datasets import load_dataset
+from utils.logger import CustomLogger
 
-SUPPORTED_DATASETS = ["asset", "wiki_auto", "multisim_newsela_en", "multisim_newsela_es"]
+
+logger = CustomLogger(__name__)
+SUPPORTED_DATASETS = ["asset", "wiki_auto", "multisim_newsela_en", "multisim_newsela_es", "qa_srl"]
 
 
 def load_hf_dataset(dataset_name: str,
@@ -53,7 +55,12 @@ def load_hf_dataset(dataset_name: str,
             {"source": ex["original"], "references": ex["simple"]['simplifications'][0]}
             for ex in dataset
         ]
-
+    elif "qa_srl" in ds_name:
+        dataset = load_dataset("biu-nlp/qa_srl2020", split=split, trust_remote_code=True)
+        if limit:
+            dataset = dataset.select(range(limit))
+        for ex in dataset:
+            logger.info(ex)
     else:
         raise ValueError(
             f"Unsupported dataset: {dataset_name}. "

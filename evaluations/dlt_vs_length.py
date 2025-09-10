@@ -33,5 +33,6 @@ def compare_dlt_length(split="train", config="manual"):
     tau, p_tau = kendalltau(df["delta_dlt"], df["delta_len"])
     logger.info(f"Rank agreement (ΔDLT vs ΔLen): Kendall tau={tau:.3f}, p={p_tau:.3g}")
 
+
 if __name__ == "__main__":
     fire.Fire(compare_dlt_length)

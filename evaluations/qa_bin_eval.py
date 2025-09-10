@@ -46,7 +46,7 @@ def compute_all_metrics(text: str) -> dict:
         "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
         "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
-        "length": safe_compute(lambda t: len(t.split()), text, "Length"),
+        "length": safe_compute(lambda t: len(t.split(" ")), text, "Length"),
     }
 
 
