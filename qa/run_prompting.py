@@ -3,7 +3,7 @@ import json
 from tqdm import tqdm
 import fire
 from data.QAentry import QAEntry
-from qa.prompter import QAPrompter
+from qa import get_prompter
 from utils.logger import CustomLogger
 
 logger = CustomLogger(__name__).logger
@@ -18,7 +18,8 @@ def answer_questions(input_json: str,
 
     with open(input_json, 'r') as f:
         questions = json.load(f)
-    prompter = QAPrompter(model_name)
+    prompter = get_prompter(input_json=input_json,
+                            model_name=model_name)
     results = []
     logger.info("="*100)
     for item in tqdm(questions):
@@ -36,16 +37,10 @@ def answer_questions(input_json: str,
             response = "[GENERATION ERROR]"
             exit()
         response = prompter.parse_qa_response(response)
+        result = prompter.format_result(example, response, entropy)
         logger.info(f"Response: {response}")
         logger.info("="*100)
-        results.append({
-            "id": example.id,
-            "context": example.context,
-            "question": example.question,
-            "gold_answer": example.gold_answers,
-            "entropy": entropy,
-            "model_response": response,
-        })
+        results.append(result)
 
     with open(output_json, "w") as fout:
         json.dump(results, fout, indent=2, ensure_ascii=False)

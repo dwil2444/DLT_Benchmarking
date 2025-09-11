@@ -13,7 +13,7 @@ DATASET_NAME ?= asset
 
 # Include config depending on environment
 # Pick automatically by hostname, or override with ENV var
-CONFIG ?= $(HOSTNAME)
+CONFIG ?= local
 -include config.$(CONFIG).mk
 
 
@@ -76,6 +76,12 @@ quoref_preprocessing: init_dirs
 		--split "validation" > $(LOG_DIR)/dpq.log 2> $(LOG_DIR)/dpq.err
 
 
+srl_preprocessing: init_dirs
+	@echo "Preprocessing biu-nlp/qa_srl2020"
+	$(PYTHON) -m data.preprocessing.qasrl --outfname "$(ROOT_DIR)/data/qasrl/eval.json" \
+		--split "validation" > $(LOG_DIR)/dpqs.log 2> $(LOG_DIR)/dpqs.err
+
+
 quoref_qa: quoref_preprocessing
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
@@ -100,6 +106,14 @@ quoref_bin_entropy: quoref_qa
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
 
 
+
+srl_qa: srl_preprocessing
+	@echo "Running SRL QA with model: $(MODEL_ID)"
+	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
+		--model_name "$(MODEL)" \
+		--output_json "$(OUTPUT_DIR)/quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
+
+
 # should we combine context
 default: all
 
@@ -111,5 +125,4 @@ clean:
 	rm -rf $(LOG_DIR)
 	rm -rf $(OUTPUT_DIR)
 
-# TODO: CO-Reference and SRL-QA on syntactically complex bins per metric
 # TODO: Threshold max new tokens to answer length distribution

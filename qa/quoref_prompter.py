@@ -8,12 +8,15 @@ import torch.nn.functional as F
 from typing import Dict, List, Union
 from utils.logger import CustomLogger
 from utils.misc import GetDevice
+from qa.base_prompter import BasePrompter
+
 
 logger = CustomLogger(__name__).logger
 
 
-class QAPrompter:
+class QuorefPrompter(BasePrompter):
     def __init__(self, model_name: str, kshot: int = 0):
+        super().__init__(model_name, kshot)
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
         self.tokenizer.pad_token = self.tokenizer.eos_token
         self.model = AutoModelForCausalLM.from_pretrained(
@@ -206,3 +209,14 @@ class QAPrompter:
         # Also remove any nested tags like <span>...</span>
         ans = re.sub(r"</?[^>]+>", "", ans)
         return ans.strip()
+
+    def format_result(self, example, response: str, entropy: float) -> dict:
+        return {
+            "id": example.id,
+            "context": example.context,
+            "question": example.question,
+            "gold_answer": example.gold_answers,
+            "entropy": entropy,
+            "model_response": response,
+        }
+
