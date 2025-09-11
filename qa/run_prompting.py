@@ -29,6 +29,7 @@ def answer_questions(input_json: str,
             response = prompter.run(example,
                                     max_new_tokens,
                                     temperature,)
+            entropy = prompter.compute_entropy(example)
         except Exception as e:
             logger.error(f"Generation failed: {e}")
             response = "[GENERATION ERROR]"
@@ -41,6 +42,7 @@ def answer_questions(input_json: str,
             "context": example.context,
             "question": example.question,
             "gold_answer": example.gold_answers,
+            "entropy": entropy,
             "model_response": response,
         })
 

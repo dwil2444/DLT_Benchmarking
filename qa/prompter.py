@@ -3,6 +3,8 @@ from qa.promptbuilder import ChatPromptBuilder
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
 import re
 import torch
+import torch.special
+import torch.nn.functional as F
 from typing import Dict, List, Union
 from utils.logger import CustomLogger
 from utils.misc import GetDevice
@@ -58,6 +60,47 @@ class QAPrompter:
         for demo in demos:
             builder.user(demo["input"]).assistant(demo["output"])
         return builder
+
+    @torch.no_grad()
+    def compute_entropy(self, example) -> float:
+        """
+        Compute the average token-level entropy for the model's
+        output distribution given the QA prompt.
+
+        Args:
+            example: QA example with fields (instruction, context, question).
+
+        Returns:
+            float: mean entropy (bits) across all generated tokens.
+        """
+        # Build prompt and tokenize
+        prompt_text = self.build_prompt(example)
+        input_data = self.tokenizer.apply_chat_template(
+            prompt_text,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True
+        ).to(self.model.device)
+
+        input_ids = input_data["input_ids"]
+        attention_mask = input_data["attention_mask"]
+
+        # Forward pass to get logits
+        outputs = self.model(input_ids=input_ids, attention_mask=attention_mask)
+        logits = outputs.logits  # [batch, seq_len, vocab_size]
+
+        # Convert to probabilities
+        probs = F.softmax(logits, dim=-1)  # same shape
+
+        # Compute entropy at each position
+        # entropies = -torch.sum(probs * torch.log(probs + 1e-12), dim=-1)  # [batch, seq_len]
+        entropies = torch.sum(torch.special.entr(probs), dim=-1)
+
+        # Take mean entropy over tokens (exclude padding)
+        mask = attention_mask.bool()
+        mean_entropy = (entropies * mask).sum() / mask.sum()
+
+        return mean_entropy.item()
 
     @torch.no_grad()
     def run(self, example, max_new_tokens=1024, temperature=None, ) -> str:

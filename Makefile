@@ -87,6 +87,16 @@ quoref_bin_eval:
 		--text_field "question" \
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err
 
+
+quoref_bin_entropy: 
+	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
+	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
+	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
+		--output_dir  "$(OUTPUT_DIR)" \
+		--text_field "question" \
+		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
+
+
 # should we combine context
 default: all
 
