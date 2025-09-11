@@ -147,7 +147,8 @@ def evaluate_entropy_per_bin(
     plt.legend(title="Metric", loc="best")
     plt.tight_layout()
     plot_path = Path(output_dir) / plot_filename
-    plt.savefig(plot_path, format="pdf", bbox_inches="tight")
+    plt.savefig(plot_path, format="pdf", bbox_inches="tight",
+            bbox_inches="tight", transparent=True)
     logger.info(f"Saved plot to {plot_path}")
 
     logger.info("\n=== Mean Entropy by Metric & Bin (± SEM) ===")

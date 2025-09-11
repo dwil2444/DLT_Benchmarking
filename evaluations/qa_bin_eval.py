@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 from typing import List, Dict, Any, Union
 from tqdm import tqdm
-import numpy as np
 import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
@@ -48,7 +47,6 @@ def compute_all_metrics(text: str) -> dict:
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
         "length": safe_compute(lambda t: len(t.split(" ")), text, "Length"),
     }
-
 
 
 def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
@@ -119,7 +117,7 @@ def evaluate_per_bin(
       output_dir: Directory to write CSV and plot
       text_field: Which field to compute complexity on ("question" or "context")
       n_bins: Number of quantile bins
-      plot_filename: Output PNG name
+      plot_filename: Output PDF name
       csv_filename: Output CSV name
       title: Plot title
       palette: seaborn palette name
@@ -165,13 +163,17 @@ def evaluate_per_bin(
 
     long_df = pd.concat(long_frames, ignore_index=True)
 
-    # Aggregate accuracy per (metric, bin)
+    # Aggregate accuracy + variability per (metric, bin)
     agg = (
         long_df.groupby(["metric", "bin"])
-        .agg(n=("correct", "size"), accuracy=("correct", "mean"), mean_score=("bin", "mean"))
+        .agg(
+            n=("correct", "size"),
+            accuracy=("correct", "mean"),
+            std_accuracy=("correct", "std"),
+        )
         .reset_index()
     )
-    # Ensure bins are sorted numerically 1..n_bins within each metric (some metrics may have fewer bins after duplicates)
+    agg["sem_accuracy"] = agg["std_accuracy"] / agg["n"]**0.5
     agg = agg.sort_values(by=["metric", "bin"]).reset_index(drop=True)
 
     # Save CSV
@@ -179,30 +181,31 @@ def evaluate_per_bin(
     agg.to_csv(csv_path, index=False)
     logger.info(f"Saved bin stats to {csv_path}")
 
-    # Plot: accuracy vs. bin for each metric
+    # Plot with error bands (SEM)
     sns.set(style="whitegrid")
     plt.figure(figsize=(10, 6))
-    ax = sns.lineplot(
-        data=agg,
-        x="bin",
-        y="accuracy",
-        hue="metric",
-        marker="o",
-        palette=palette,
-    )
-    ax.set_xlabel(f"Complexity Quantile Bin (1 = lowest {text_field} complexity)")
-    ax.set_ylabel("Accuracy")
-    ax.set_title(title)
-    ax.set_xticks(sorted(agg["bin"].unique()))
-    ax.set_ylim(0.0, 1.0)
-    ax.legend(title="Metric", loc="best")
+    for metric, sub in agg.groupby("metric"):
+        x = sub["bin"]
+        y = sub["accuracy"]
+        err = sub["sem_accuracy"]
+
+        plt.plot(x, y, marker="o", label=metric)
+        plt.fill_between(x, y - err, y + err, alpha=0.2)
+
+    plt.xlabel(f"Complexity Quantile Bin (1 = lowest {text_field} complexity)")
+    plt.ylabel("Accuracy")
+    plt.title(title)
+    plt.xticks(sorted(agg["bin"].unique()))
+    plt.ylim(0.0, 1.0)
+    plt.legend(title="Metric", loc="best")
     plt.tight_layout()
     plot_path = Path(output_dir) / plot_filename
-    plt.savefig(plot_path, format="pdf", bbox_inches="tight")           
+    plt.savefig(plot_path, format="pdf", 
+                bbox_inches="tight", transparent=True)
     logger.info(f"Saved plot to {plot_path}")
 
-    # Also logger.info a quick table to stdout for convenience
-    logger.info("\n=== Accuracy by Metric & Bin ===")
+    # Also log a quick table
+    logger.info("\n=== Accuracy by Metric & Bin (± SEM) ===")
     logger.info(agg.to_string(index=False))
 
 

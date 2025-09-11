@@ -1,17 +1,20 @@
 ROOT_DIR := $(shell pwd)
-export OMP_NUM_THREADS := $(shell expr $(shell nproc) / 2)
-export CUDA_VISIBLE_DEVICES := $(shell seq -s, 0 $(shell nvidia-smi --query-gpu=name --format=csv,noheader | wc -l | awk '{print $$1 - 1}'))
-
-
-OUTPUT_DIR := $(ROOT_DIR)/outputs
-LOG_DIR := $(ROOT_DIR)/logs
-
-DATASET_NAME ?= asset
-MODEL ?= meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-
+HOSTNAME := $(shell hostname)
 
 PYTHON := $(shell which python) # set to active venv
+
+
+
+
+MODEL ?= meta-llama/Meta-Llama-3-8B-Instruct
+MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
+DATASET_NAME ?= asset
+
+
+# Include config depending on environment
+# Pick automatically by hostname, or override with ENV var
+CONFIG ?= $(HOSTNAME)
+-include config.$(CONFIG).mk
 
 
 init_dirs: clean
@@ -88,7 +91,7 @@ quoref_bin_eval:
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err
 
 
-quoref_bin_entropy: 
+quoref_bin_entropy: quoref_qa
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
@@ -109,3 +112,4 @@ clean:
 	rm -rf $(OUTPUT_DIR)
 
 # TODO: CO-Reference and SRL-QA on syntactically complex bins per metric
+# TODO: Threshold max new tokens to answer length distribution

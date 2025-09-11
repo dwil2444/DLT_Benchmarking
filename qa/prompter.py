@@ -103,6 +103,53 @@ class QAPrompter:
         return mean_entropy.item()
 
     @torch.no_grad()
+    def compute_generation_entropy(self, example,
+                                   max_new_tokens: int = 128,
+                                   num_beams: int = 1) -> float:
+        """
+        Compute the average token-level entropy over the model's
+        generated answer sequence.
+
+        Args:
+            example: QA example with fields (instruction, context, question).
+            max_new_tokens (int): maximum number of tokens to generate.
+            num_beams (int): beam width (1 = greedy decoding).
+
+        Returns:
+            float: mean entropy (bits) across generated tokens.
+        """
+        # Build prompt and tokenize
+        prompt_text = self.build_prompt(example)
+        input_data = self.tokenizer.apply_chat_template(
+            prompt_text,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True
+        ).to(self.model.device)
+
+        # Generate with output scores
+        outputs = self.model.generate(
+            **input_data,
+            max_new_tokens=max_new_tokens,
+            pad_token_id=self.tokenizer.eos_token_id,
+            eos_token_id=[self.tokenizer.eos_token_id],
+            num_beams=num_beams,
+            do_sample=False,
+            return_dict_in_generate=True,
+            output_scores=True
+        )
+
+        # Entropy at each generation step
+        step_entropies = []
+        for step_logits in outputs.scores:  # list of [batch, vocab]
+            probs = F.softmax(step_logits, dim=-1)
+            ent = torch.sum(torch.special.entr(probs), dim=-1)  # [batch]
+            step_entropies.append(ent.item())
+
+        # Average entropy across generated tokens
+        return float(torch.tensor(step_entropies).mean().item())
+
+    @torch.no_grad()
     def run(self, example, max_new_tokens=1024, temperature=None, ) -> str:
         prompt_text = self.build_prompt(example)
         input_data = self.tokenizer.apply_chat_template(

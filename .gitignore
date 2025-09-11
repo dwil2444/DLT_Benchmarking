@@ -315,3 +315,6 @@ outputs/*
 .vscode/*
 
 *.csv
+
+
+*.mk
