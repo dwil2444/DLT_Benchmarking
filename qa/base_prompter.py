@@ -9,7 +9,10 @@ class BasePrompter(ABC):
         self.kshot = kshot
 
     @abstractmethod
-    def format_result(self, example, response: str, entropy: float) -> dict:
+    def format_result(self, example,
+                      response: str,
+                      entropy: float,
+                      surprisal:float) -> dict:
         """Convert example + model outputs into a standardized result dict."""
         pass
 
@@ -24,3 +27,13 @@ class BasePrompter(ABC):
     @abstractmethod
     def compute_entropy(self, example) -> float:
         pass
+
+    @abstractmethod
+    def compute_generation_entropy(self, example) -> float:
+        pass
+
+
+    @abstractmethod
+    def compute_surprisal(self, example) -> float:
+        pass
+

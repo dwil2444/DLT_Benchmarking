@@ -157,7 +157,7 @@ def evaluate_entropy_per_bin(
 def main(
     input_path: str,
     output_dir: str = "bin_entropy_out",
-    text_field: str = "question",
+    text_field: str = "sentence",
     n_bins: int = 10,
     title: str = None,
     palette: str = "deep",

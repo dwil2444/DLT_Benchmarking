@@ -153,6 +153,34 @@ class QuorefPrompter(BasePrompter):
         return float(torch.tensor(step_entropies).mean().item())
 
     @torch.no_grad()
+    def compute_surprisal(self, example) -> float:
+        """Compute mean token-level surprisal (negative log probability of observed tokens)."""
+        prompt_text = self.build_prompt(example)
+        input_data = self.tokenizer.apply_chat_template(
+            prompt_text,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True
+        ).to(self.model.device)
+        input_ids = input_data["input_ids"]  # [1, seq_len]
+        attention_mask = input_data["attention_mask"]
+        outputs = self.model(input_ids=input_ids, attention_mask=attention_mask)
+        logits = outputs.logits  # [1, seq_len, vocab_size]
+        # Shift so that for each position t, we look at p(x_t | x_<t)
+        shift_logits = logits[:, :-1, :]
+        shift_labels = input_ids[:, 1:]
+        log_probs = F.log_softmax(shift_logits, dim=-1)  # log p distribution
+        # Gather log p of the actual tokens
+        token_log_probs = log_probs.gather(-1, shift_labels.unsqueeze(-1)).squeeze(-1)
+        # Surprisal = - log p
+        surprisals = -token_log_probs
+        # Mask out padding
+        mask = attention_mask[:, 1:].bool()
+        mean_surprisal = (surprisals * mask).sum() / mask.sum()
+        return mean_surprisal.detach().item()
+
+
+    @torch.no_grad()
     def run(self, example, max_new_tokens=1024, temperature=None, ) -> str:
         prompt_text = self.build_prompt(example)
         input_data = self.tokenizer.apply_chat_template(
@@ -210,13 +238,17 @@ class QuorefPrompter(BasePrompter):
         ans = re.sub(r"</?[^>]+>", "", ans)
         return ans.strip()
 
-    def format_result(self, example, response: str, entropy: float) -> dict:
+    def format_result(self,
+                      example, response: str,
+                      entropy: float,
+                      surprisal: float) -> dict:
         return {
             "id": example.id,
             "context": example.context,
             "question": example.question,
             "gold_answer": example.gold_answers,
             "entropy": entropy,
+            "surprisal": surprisal,
             "model_response": response,
         }
 

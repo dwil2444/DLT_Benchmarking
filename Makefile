@@ -98,7 +98,7 @@ quoref_bin_eval:
 
 
 quoref_bin_entropy: quoref_qa
-	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
+	@echo "Creating Plot for Entropy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
@@ -106,12 +106,38 @@ quoref_bin_entropy: quoref_qa
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
 
 
+quoref_bin_surprisal: quoref_qa
+	@echo "Creating Plot for Surprisal per Bin: $(MODEL_ID)"
+	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
+	$(PYTHON) -m evaluations.qa_bin_surprisal --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
+		--output_dir  "$(OUTPUT_DIR)" \
+		--text_field "question" \
+		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
+
 
 srl_qa: srl_preprocessing
 	@echo "Running SRL QA with model: $(MODEL_ID)"
-	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
+	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/qasrl/eval.json" \
 		--model_name "$(MODEL)" \
-		--output_json "$(OUTPUT_DIR)/quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
+		--output_json "$(OUTPUT_DIR)/qasrl_answers.json" > $(LOG_DIR)/qsl.log 2> $(LOG_DIR)/qsl.err
+
+
+srl_bin_eval:
+	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
+	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
+	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/qasrl_answers.json"  \
+		--output_dir  "$(OUTPUT_DIR)" \
+		--text_field "question" \
+		--title "$(MODEL_ID) QASRL" > $(LOG_DIR)/eqsrl.log 2> $(LOG_DIR)/eqsrl.err
+
+
+srl_bin_entropy:
+	@echo "Creating SRL Plot for Accuracy per Bin: $(MODEL_ID)"
+	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
+	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/qasrl_answers.json"  \
+		--output_dir  "$(OUTPUT_DIR)" \
+		--text_field "question" \
+		--title "$(MODEL_ID) QASRL" > $(LOG_DIR)/eqsrl.log 2> $(LOG_DIR)/eqsrl.err
 
 
 # should we combine context
@@ -126,3 +152,6 @@ clean:
 	rm -rf $(OUTPUT_DIR)
 
 # TODO: Threshold max new tokens to answer length distribution
+# TODO: SyntaxGym Surprisal Evaluation -
+# Estimate Correlation between Suprisal & Metric Score
+# Estimate Surprisal at Critical Region
