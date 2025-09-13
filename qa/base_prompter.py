@@ -37,3 +37,7 @@ class BasePrompter(ABC):
     def compute_surprisal(self, example) -> float:
         pass
 
+    @abstractmethod
+    def compute_answer_surprisal(self, example) -> float:
+        pass
+
