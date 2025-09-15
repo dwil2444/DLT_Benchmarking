@@ -131,7 +131,7 @@ def evaluate_per_bin(
         metrics = compute_all_metrics(text)
         gold = rec.get("gold_answer", "")
         pred = rec.get("model_response", "")
-        acc = is_correct(pred, gold)
+        acc = is_correct(pred, gold) #
         base = {
             "id": rec.get("id", None),
             "text_field": text_field,

@@ -155,3 +155,8 @@ clean:
 # TODO: SyntaxGym Surprisal Evaluation -
 # Estimate Correlation between Suprisal & Metric Score
 # Estimate Surprisal at Critical Region
+# Implement F-1 Score Analysis
+# Bound complexity plots to ylimits
+# Look at examples that shift bins relative to metrics
+# Plot Ht vs sentence length vs metric (for a given example - based on DLT complexity ranking)
+# Averaging may reduce localized effects

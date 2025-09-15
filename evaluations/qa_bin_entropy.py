@@ -59,6 +59,8 @@ def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
 
 
 def quantile_bins(series: pd.Series, n_bins: int) -> pd.Series:
+    """
+    """
     try:
         return pd.qcut(series, q=n_bins, labels=False, duplicates="drop") + 1
     except ValueError:
