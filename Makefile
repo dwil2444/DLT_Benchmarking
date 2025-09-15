@@ -122,7 +122,7 @@ srl_qa: srl_preprocessing
 		--output_json "$(OUTPUT_DIR)/qasrl_answers.json" > $(LOG_DIR)/qsl.log 2> $(LOG_DIR)/qsl.err
 
 
-srl_bin_eval:
+srl_bin_eval: srl_qa
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/qasrl_answers.json"  \
@@ -131,7 +131,7 @@ srl_bin_eval:
 		--title "$(MODEL_ID) QASRL" > $(LOG_DIR)/eqsrl.log 2> $(LOG_DIR)/eqsrl.err
 
 
-srl_bin_entropy:
+srl_bin_entropy: srl_qa
 	@echo "Creating SRL Plot for Accuracy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/qasrl_answers.json"  \
