@@ -148,9 +148,10 @@ class QuorefPrompter(BasePrompter):
             probs = F.softmax(step_logits, dim=-1)
             ent = torch.sum(torch.special.entr(probs), dim=-1)  # [batch]
             step_entropies.append(ent.item())
-
+        #return float(torch.tensor(step_entropies).mean().item())
         # Average entropy across generated tokens
-        return float(torch.tensor(step_entropies).mean().item())
+        return float(torch.tensor(step_entropies).max().item())
+        
 
     @torch.no_grad()
     def compute_surprisal(self, example) -> float:
