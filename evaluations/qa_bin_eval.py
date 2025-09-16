@@ -257,7 +257,7 @@ def evaluate_per_bin(
         y = sub["accuracy"]
         err = sub["sem_accuracy"]
 
-        plt.plot(x, y, marker="o", label=metric)
+        plt.plot(x, y, marker=None, label=metric)
         plt.fill_between(x, y - err, y + err, alpha=0.2)
 
     plt.xlabel(f"Complexity Quantile Bin (1 = lowest {text_field} complexity)")
