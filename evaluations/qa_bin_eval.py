@@ -13,6 +13,7 @@ from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
+import evaluate
 
 
 logger = CustomLogger(__name__)
@@ -85,6 +86,70 @@ def is_correct(model_response: str, gold: Union[str, List[str]]) -> bool:
         return any(mr == normalize_text(str(g)) for g in gold)
     return mr == normalize_text(str(gold))
 
+def is_correct_f1(model_response:str, gold: Union[str, List[str]]) -> float:
+
+    if model_response is None:
+        return 0.0
+    
+    else:
+        mr_normalized = normalize_text(str(model_response)).split(" ")
+
+        if not isinstance(gold, list):
+            gold_normalized = normalize_text(str(gold)).split(" ")
+
+        else:
+            #get the list of words in the multi-word string
+            gold_normalized = []
+
+            for item in gold:
+                item_list = item.strip().split(" ") #deals with lists with multiple strings and string elements with multiple words in them
+                gold_normalized += item_list
+
+            gold_normalized = [normalize_text(g) for g in gold_normalized] #normalize
+
+        index_dict = {}
+
+        #get unique indices for words
+        index = 0
+        for word_mr in mr_normalized:
+
+            if word_mr not in index_dict.keys():
+                index_dict[word_mr] = index
+                index += 1
+
+        for word_gt in gold_normalized:
+
+            if word_gt not in index_dict.keys():
+                index_dict[word_gt] = index
+                index += 1
+
+        predictions = [index_dict[mr] for mr in mr_normalized]
+        num_preds = len(predictions)
+        references = [index_dict[gt] for gt in gold_normalized]
+        num_refs = len(references)
+
+        if num_preds != num_refs:
+            diff = abs(num_preds - num_refs)
+            new_max_idx = max(predictions + references) + 1 #get max index so we can add one to it to get a spaceholder token
+            new_max_idx_list = [new_max_idx for i in range(diff)]
+
+            if num_refs < num_preds:
+                references += new_max_idx_list
+
+            elif num_refs > num_preds:
+                predictions += new_max_idx_list
+
+            else:
+                raise ValueError("The lengths of the two lists should be different.")
+            
+        assert len(predictions) == len(references)
+        
+        #https://huggingface.co/spaces/evaluate-metric/f1
+        f1_metric = evaluate.load("f1")
+        avg_f1 = f1_metric.compute(predictions=predictions, references=references, average="macro")["f1"]
+        
+        return avg_f1
+
 
 def quantile_bins(series: pd.Series, n_bins: int) -> pd.Series:
     """
@@ -104,7 +169,7 @@ def evaluate_per_bin(
     output_dir: str = "bin_eval_out",
     text_field: str = "question",
     n_bins: int = 10,
-    plot_filename: str = "accuracy_by_complexity_bins.pdf",
+    plot_filename: str = "f1_score_by_complexity_bins.pdf",
     csv_filename: str = "bin_stats.csv",
     title: str = "Accuracy vs. Complexity (Quantile Bins)",
     palette: str = "deep",
@@ -132,12 +197,14 @@ def evaluate_per_bin(
         gold = rec.get("gold_answer", "")
         pred = rec.get("model_response", "")
         acc = is_correct(pred, gold) #
+        f1 = is_correct_f1(pred, gold)
         base = {
             "id": rec.get("id", None),
             "text_field": text_field,
             "gold": gold,
             "pred": pred,
             "correct": int(acc),
+            "f1_score": f1,
         }
         base.update(metrics)
         rows.append(base)
@@ -153,7 +220,8 @@ def evaluate_per_bin(
             logger.warning(f"Metric '{m}' is constant; skipping binning.")
             continue
         bins = quantile_bins(df[m], n_bins=n_bins)
-        tmp = df[["id", "correct", m]].copy()
+        # tmp = df[["id", "correct", m]].copy()
+        tmp = df[["id", "f1_score", m]].copy()
         tmp["metric"] = m
         tmp["bin"] = bins.astype(int)
         long_frames.append(tmp)
@@ -167,9 +235,9 @@ def evaluate_per_bin(
     agg = (
         long_df.groupby(["metric", "bin"])
         .agg(
-            n=("correct", "size"),
-            accuracy=("correct", "mean"),
-            std_accuracy=("correct", "std"),
+            n=("f1_score", "size"),
+            accuracy=("f1_score", "mean"),
+            std_accuracy=("f1_score", "std"),
         )
         .reset_index()
     )
@@ -193,7 +261,8 @@ def evaluate_per_bin(
         plt.fill_between(x, y - err, y + err, alpha=0.2)
 
     plt.xlabel(f"Complexity Quantile Bin (1 = lowest {text_field} complexity)")
-    plt.ylabel("Accuracy")
+    #plt.ylabel("Accuracy")
+    plt.ylabel("F1 Score")
     plt.title(title)
     plt.xticks(sorted(agg["bin"].unique()))
     plt.ylim(0.0, 1.0)
