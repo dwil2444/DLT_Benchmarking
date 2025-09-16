@@ -2,7 +2,8 @@ ROOT_DIR := $(shell pwd)
 HOSTNAME := $(shell hostname)
 
 PYTHON := $(shell which python) # set to active venv
-
+LOG_DIR := $(ROOT_DIR)/.dump
+OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
@@ -92,7 +93,7 @@ quoref_bin_eval:
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
-		--output_dir  "$(OUTPUT_DIR)" \
+		--output_dir  $(OUTPUT_DIR) \
 		--text_field "question" \
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err
 
