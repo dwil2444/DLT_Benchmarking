@@ -28,6 +28,14 @@ def compute_dlt_full(text: str) -> float:
     """Compute DLT-Full: storage + integration + discourse cost."""
     return compute_dlt_complexity_normalized(text, full=True)["total"]
 
+def compute_dlt_storage(text: str) -> float:
+    """Compute just the storage cost of the dlt metric"""
+    return compute_dlt_complexity_normalized(text, full=False)["normalized_storage"]
+
+def compute_dlt_integration(text: str) -> float:
+    """Compute just the integration cost of the dlt metric"""
+    return compute_dlt_complexity_normalized(text, full=False)["normalized_integration"]
+
 
 def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
     """Helper to safely compute a metric with logging."""
@@ -39,10 +47,14 @@ def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
 
 
 def compute_all_metrics(text: str) -> dict:
+
+    
     """Compute dependency-based syntactic complexity metrics for a single sentence."""
     return {
         "dlt_core": safe_compute(compute_dlt_core, text, "DLT-Core"),
         "dlt_full": safe_compute(compute_dlt_full, text, "DLT-Full"),
+        "dlt_storage": safe_compute(compute_dlt_storage, text, "DLT-Storage"),
+        "dlt_integration": safe_compute(compute_dlt_integration, text, "DLT-Integration"),
         "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
         "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
@@ -169,7 +181,7 @@ def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int
     df = pd.DataFrame(rows)
 
     # Create quantile bins PER METRIC
-    metric_names = ["dlt_core", "dlt_full", "tunit_len", "mdl", "sub_clause", "length"]
+    metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "tunit_len", "mdl", "sub_clause", "length"]
     long_frames = []
     for m in metric_names:
         # Skip degenerate metric (all equal)
@@ -284,6 +296,7 @@ def evaluate_per_bin(
         }
         base.update(metrics)
         rows.append(base)
+
 
     csv_filename = model_name + "_bin_stats_accuracy.csv"
     title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
