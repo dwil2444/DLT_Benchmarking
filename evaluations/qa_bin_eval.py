@@ -162,53 +162,10 @@ def quantile_bins(series: pd.Series, n_bins: int) -> pd.Series:
         # Fallback: rank then qcut on the rank
         ranks = series.rank(method="average")
         return pd.qcut(ranks, q=n_bins, labels=False, duplicates="drop") + 1
+    
 
-
-def evaluate_per_bin(
-    input_path: str,
-    output_dir: str = "bin_eval_out",
-    text_field: str = "question",
-    n_bins: int = 10,
-    plot_filename: str = "f1_score_by_complexity_bins.pdf",
-    csv_filename: str = "bin_stats.csv",
-    title: str = "Accuracy vs. Complexity (Quantile Bins)",
-    palette: str = "deep",
-):
-    """
-    Evaluate accuracy per complexity bin for each metric and save a CSV + seaborn plot.
-
-    Args:
-      input_path: Path to JSON/JSONL with fields: id, <text_field>, gold_answer, model_response
-      output_dir: Directory to write CSV and plot
-      text_field: Which field to compute complexity on ("question" or "context")
-      n_bins: Number of quantile bins
-      plot_filename: Output PDF name
-      csv_filename: Output CSV name
-      title: Plot title
-      palette: seaborn palette name
-    """
-    os.makedirs(output_dir, exist_ok=True)
-    records = load_records(input_path)
-
-    rows = []
-    for rec in tqdm(records, desc="Evaluating LLM Responses"):
-        text = rec.get(text_field, "")
-        metrics = compute_all_metrics(text)
-        gold = rec.get("gold_answer", "")
-        pred = rec.get("model_response", "")
-        acc = is_correct(pred, gold) #
-        f1 = is_correct_f1(pred, gold)
-        base = {
-            "id": rec.get("id", None),
-            "text_field": text_field,
-            "gold": gold,
-            "pred": pred,
-            "correct": int(acc),
-            "f1_score": f1,
-        }
-        base.update(metrics)
-        rows.append(base)
-
+def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int, output_dir:str, csv_filename:str, text_field:str, title:str, plot_filename:str):
+    
     df = pd.DataFrame(rows)
 
     # Create quantile bins PER METRIC
@@ -220,8 +177,7 @@ def evaluate_per_bin(
             logger.warning(f"Metric '{m}' is constant; skipping binning.")
             continue
         bins = quantile_bins(df[m], n_bins=n_bins)
-        # tmp = df[["id", "correct", m]].copy()
-        tmp = df[["id", "f1_score", m]].copy()
+        tmp = df[["id", eval_type, m]].copy()
         tmp["metric"] = m
         tmp["bin"] = bins.astype(int)
         long_frames.append(tmp)
@@ -235,9 +191,9 @@ def evaluate_per_bin(
     agg = (
         long_df.groupby(["metric", "bin"])
         .agg(
-            n=("f1_score", "size"),
-            accuracy=("f1_score", "mean"),
-            std_accuracy=("f1_score", "std"),
+            n=(eval_type, "size"),
+            accuracy=(eval_type, "mean"),
+            std_accuracy=(eval_type, "std"),
         )
         .reset_index()
     )
@@ -261,25 +217,88 @@ def evaluate_per_bin(
         plt.fill_between(x, y - err, y + err, alpha=0.2)
 
     plt.xlabel(f"Complexity Quantile Bin (1 = lowest {text_field} complexity)")
-    #plt.ylabel("Accuracy")
-    plt.ylabel("F1 Score")
+    plt.ylabel(eval_type_description)
     plt.title(title)
     plt.xticks(sorted(agg["bin"].unique()))
     plt.ylim(0.0, 1.0)
     plt.legend(title="Metric", loc="best")
     plt.tight_layout()
-    plot_path = Path(output_dir) / plot_filename
-    plt.savefig(plot_path, format="pdf", 
+    plot_path_pdf = Path(output_dir) / plot_filename
+    plot_path_png = Path(output_dir) / plot_filename.replace(".pdf", ".png")
+    plot_path_svg =Path(output_dir) / plot_filename.replace(".pdf", ".svg")
+    plt.savefig(plot_path_pdf, format="pdf", 
                 bbox_inches="tight", transparent=True)
-    logger.info(f"Saved plot to {plot_path}")
+    plt.savefig(plot_path_png, format="png", 
+                bbox_inches="tight")
+    plt.savefig(plot_path_svg, format="svg", 
+                bbox_inches="tight")
+    logger.info(f"Saved plot to {plot_path_pdf}")
 
     # Also log a quick table
     logger.info("\n=== Accuracy by Metric & Bin (± SEM) ===")
     logger.info(agg.to_string(index=False))
 
 
+def evaluate_per_bin(
+    input_path: str,
+    model_name:str,
+    output_dir: str = "bin_eval_out",
+    text_field: str = "question",
+    n_bins: int = 10,
+    plot_filename: str = "f1_score_by_complexity_bins.pdf",
+    csv_filename: str = "bin_stats.csv",
+    title: str = "Accuracy vs. Complexity (Quantile Bins)",
+    palette: str = "deep",
+):
+    """
+    Evaluate accuracy per complexity bin for each metric and save a CSV + seaborn plot.
+
+    Args:
+      input_path: Path to JSON/JSONL with fields: id, <text_field>, gold_answer, model_response
+      output_dir: Directory to write CSV and plot
+      text_field: Which field to compute complexity on ("question" or "context")
+      n_bins: Number of quantile bins
+      plot_filename: Output PDF name
+      csv_filename: Output CSV name
+      title: Plot title
+      palette: seaborn palette name
+    """
+    os.makedirs(output_dir + "_" + model_name, exist_ok=True)
+    records = load_records(input_path)
+
+    rows = []
+    for rec in tqdm(records, desc="Evaluating LLM Responses"):
+        text = rec.get(text_field, "")
+        metrics = compute_all_metrics(text)
+        gold = rec.get("gold_answer", "")
+        pred = rec.get("model_response", "")
+        acc = is_correct(pred, gold) #
+        f1 = is_correct_f1(pred, gold)
+        base = {
+            "id": rec.get("id", None),
+            "text_field": text_field,
+            "gold": gold,
+            "pred": pred,
+            "correct": int(acc),
+            "f1_score": f1,
+        }
+        base.update(metrics)
+        rows.append(base)
+
+    csv_filename = model_name + "_bin_stats_accuracy.csv"
+    title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
+    plot_filename = model_name + "_accuracy_by_complexity_bins.pdf"
+    plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename)
+
+    csv_filename = model_name + "_bin_stats_f1.csv"
+    title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
+    plot_filename = model_name + "_f1_score_by_complexity_bins.pdf"
+    plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename)
+
+
 def main(
     input_path: str,
+    model_name :str,
     output_dir: str = "bin_eval_out",
     text_field: str = "sentence",
     n_bins: int = 10,
@@ -293,6 +312,7 @@ def main(
         title = f"Accuracy vs. {text_field.capitalize()} Complexity (Quantile Bins)"
     return evaluate_per_bin(
         input_path=input_path,
+        model_name=model_name,
         output_dir=output_dir,
         text_field=text_field,
         n_bins=int(n_bins),
