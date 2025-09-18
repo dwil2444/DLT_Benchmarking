@@ -36,6 +36,10 @@ def compute_dlt_integration(text: str) -> float:
     """Compute just the integration cost of the dlt metric"""
     return compute_dlt_complexity_normalized(text, full=False)["normalized_integration"]
 
+def compute_dlt_discourse(text: str) -> float:
+    """Compute just the discourse cost from the dlt score"""
+    return compute_dlt_complexity_normalized(text, full=False)["discourse"]
+
 
 def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
     """Helper to safely compute a metric with logging."""
@@ -55,6 +59,7 @@ def compute_all_metrics(text: str) -> dict:
         "dlt_full": safe_compute(compute_dlt_full, text, "DLT-Full"),
         "dlt_storage": safe_compute(compute_dlt_storage, text, "DLT-Storage"),
         "dlt_integration": safe_compute(compute_dlt_integration, text, "DLT-Integration"),
+        "dlt_discourse": safe_compute(compute_dlt_discourse, text, "DLT-Discourse"),
         "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
         "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
@@ -182,7 +187,7 @@ def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int
 
     # Create quantile bins PER METRIC
     #metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "tunit_len", "mdl", "sub_clause", "length"]
-    metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration"]
+    metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "dlt_discourse"]
     long_frames = []
     for m in metric_names:
         # Skip degenerate metric (all equal)
