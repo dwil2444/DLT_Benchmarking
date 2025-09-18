@@ -8,7 +8,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
+MODEL_ID := mistralai#$(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= asset
 
 
@@ -89,14 +89,13 @@ quoref_qa: #quoref_preprocessing
 		--model_name "$(MODEL)" \
 		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
-quoref_bin_eval: 
-	@echo "Creating Plot for Accuracy per Bin: gemma"
-	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/google_quoref_answers.json"  \
-		--output_dir  "gemma_outputs" \
+quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
+	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
+	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
+		--output_dir  "$(MODEL_ID)_outputs" \
 		--text_field "question" \
-		--title "gemma Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
-		--model_name "gemma"
+		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
+		--model_name $(MODEL_ID)
 
 
 quoref_bin_entropy: quoref_qa

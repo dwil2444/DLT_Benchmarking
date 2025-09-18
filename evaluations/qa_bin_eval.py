@@ -181,7 +181,8 @@ def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int
     df = pd.DataFrame(rows)
 
     # Create quantile bins PER METRIC
-    metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "tunit_len", "mdl", "sub_clause", "length"]
+    #metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "tunit_len", "mdl", "sub_clause", "length"]
+    metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration"]
     long_frames = []
     for m in metric_names:
         # Skip degenerate metric (all equal)
@@ -298,14 +299,14 @@ def evaluate_per_bin(
         rows.append(base)
 
 
-    csv_filename = model_name + "_bin_stats_accuracy.csv"
+    csv_filename = model_name + "_bin_stats_accuracy_DLT.csv"
     title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
-    plot_filename = model_name + "_accuracy_by_complexity_bins.pdf"
+    plot_filename = model_name + "_accuracy_by_complexity_bins_DLT.pdf"
     plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename)
 
-    csv_filename = model_name + "_bin_stats_f1.csv"
+    csv_filename = model_name + "_bin_stats_f1_DLT.csv"
     title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
-    plot_filename = model_name + "_f1_score_by_complexity_bins.pdf"
+    plot_filename = model_name + "_f1_score_by_complexity_bins_DLT.pdf"
     plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename)
 
 
