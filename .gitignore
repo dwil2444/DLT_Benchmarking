@@ -310,11 +310,9 @@ sample.py
 *.err
 
 
-outputs/*
 
 .vscode/*
 
-*.csv
 
 
 *.mk
