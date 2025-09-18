@@ -90,13 +90,13 @@ quoref_qa: #quoref_preprocessing
 		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
 quoref_bin_eval: 
-	@echo "Creating Plot for Accuracy per Bin: meta-llama"
+	@echo "Creating Plot for Accuracy per Bin: mistralai"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/meta-llama_quoref_answers.json"  \
-		--output_dir  "llama_outputs" \
+	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/mistralai_quoref_answers.json"  \
+		--output_dir  "mistralai_outputs" \
 		--text_field "question" \
-		--title "meta-llama Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
-		--model_name "meta-llama"
+		--title "mistralai Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
+		--model_name "mistralai"
 
 
 quoref_bin_entropy: quoref_qa
