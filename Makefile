@@ -90,13 +90,13 @@ quoref_qa: #quoref_preprocessing
 		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
 quoref_bin_eval: 
-	@echo "Creating Plot for Accuracy per Bin: Qwen"
+	@echo "Creating Plot for Accuracy per Bin: gemma"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/Qwen_quoref_answers.json"  \
-		--output_dir  "Qwen_outputs" \
+	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/google_quoref_answers.json"  \
+		--output_dir  "gemma_outputs" \
 		--text_field "question" \
-		--title "Qwen Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
-		--model_name "Qwen"
+		--title "gemma Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
+		--model_name "gemma"
 
 
 quoref_bin_entropy: quoref_qa
