@@ -7,8 +7,8 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
+MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
+MODEL_ID := Qwen#$(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= asset
 
 
@@ -83,19 +83,19 @@ srl_preprocessing: init_dirs
 		--split "validation" > $(LOG_DIR)/dpqs.log 2> $(LOG_DIR)/dpqs.err
 
 
-quoref_qa: quoref_preprocessing
+quoref_qa: #quoref_preprocessing
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
 		--model_name "$(MODEL)" \
-		--output_json "$(OUTPUT_DIR)/quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
-quoref_bin_eval: 
+quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
-	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
-		--output_dir  $(OUTPUT_DIR) \
+	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
+		--output_dir  "$(OUTPUT_DIR)/$(MODEL_ID)_outputs" \
 		--text_field "question" \
-		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err
+		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
+		--model_name $(MODEL_ID)
 
 
 quoref_bin_entropy: quoref_qa
