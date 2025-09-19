@@ -66,28 +66,28 @@ def quantile_bins(series: pd.Series, n_bins: int) -> pd.Series:
         return pd.qcut(ranks, q=n_bins, labels=False, duplicates="drop") + 1
 
 
-def evaluate_surprisal_per_bin(
+def evaluate_perplexity_per_bin(
     input_path: str,
-    output_dir: str = "bin_surprisal_out",
+    output_dir: str = "bin_perplexity_out",
     text_field: str = "question",
     n_bins: int = 10,
-    plot_filename: str = "surprisal_by_complexity_bins.pdf",
-    csv_filename: str = "bin_surprisal_stats.csv",
-    title: str = "Mean Surprisal vs. Complexity (Quantile Bins)",
+    plot_filename: str = "perplexity_by_complexity_bins.pdf",
+    csv_filename: str = "bin_perplexity_stats.csv",
+    title: str = "Mean Perplexity vs. Complexity (Quantile Bins)",
     palette: str = "deep",
 ):
     os.makedirs(output_dir, exist_ok=True)
     records = load_records(input_path)
 
     rows = []
-    for rec in tqdm(records, desc="Evaluating Surprisal vs. Complexity"):
+    for rec in tqdm(records, desc="Evaluating Perplexity vs. Complexity"):
         text = rec.get(text_field, "")
         metrics = compute_all_metrics(text)
-        surprisal_val = float(rec.get("surprisal", 0.0))
+        ppl_val = float(rec.get("perplexity", 0.0))
         base = {
             "id": rec.get("id", None),
             "text_field": text_field,
-            "surprisal": surprisal_val,
+            "perplexity": ppl_val,
         }
         base.update(metrics)
         rows.append(base)
@@ -101,7 +101,7 @@ def evaluate_surprisal_per_bin(
             logger.warning(f"Metric '{m}' is constant; skipping binning.")
             continue
         bins = quantile_bins(df[m], n_bins=n_bins)
-        tmp = df[["id", "surprisal", m]].copy()
+        tmp = df[["id", "perplexity", m]].copy()
         tmp["metric"] = m
         tmp["bin"] = bins.astype(int)
         long_frames.append(tmp)
@@ -115,33 +115,33 @@ def evaluate_surprisal_per_bin(
     agg = (
         long_df.groupby(["metric", "bin"])
         .agg(
-            n=("surprisal", "size"),
-            mean_surprisal=("surprisal", "mean"),
-            std_surprisal=("surprisal", "std"),
+            n=("perplexity", "size"),
+            mean_ppl=("perplexity", "mean"),
+            std_ppl=("perplexity", "std"),
         )
         .reset_index()
     )
-    agg["sem_surprisal"] = agg["std_surprisal"] / agg["n"]**0.5
+    agg["sem_ppl"] = agg["std_ppl"] / agg["n"]**0.5
     agg = agg.sort_values(by=["metric", "bin"]).reset_index(drop=True)
 
     # Save CSV
     csv_path = Path(output_dir) / csv_filename
     agg.to_csv(csv_path, index=False)
-    logger.info(f"Saved surprisal bin stats to {csv_path}")
+    logger.info(f"Saved perplexity bin stats to {csv_path}")
 
     # Plot with variance bands
     sns.set(style="whitegrid")
     plt.figure(figsize=(10, 6))
     for metric, sub in agg.groupby("metric"):
         x = sub["bin"]
-        y = sub["mean_surprisal"]
-        err = sub["sem_surprisal"]
+        y = sub["mean_ppl"]
+        err = sub["sem_ppl"]
 
-        plt.plot(x, y, marker="o", label=metric)
+        plt.plot(x, y, marker=None, label=metric)
         plt.fill_between(x, y - err, y + err, alpha=0.2)
 
     plt.xlabel(f"Complexity Quantile Bin (1 = lowest {text_field} complexity)")
-    plt.ylabel("Mean Surprisal")
+    plt.ylabel("Mean Perplexity")
     plt.title(title)
     plt.xticks(sorted(agg["bin"].unique()))
     plt.legend(title="Metric", loc="best")
@@ -150,21 +150,21 @@ def evaluate_surprisal_per_bin(
     plt.savefig(plot_path, format="pdf", bbox_inches="tight", transparent=True)
     logger.info(f"Saved plot to {plot_path}")
 
-    logger.info("\n=== Mean Surprisal by Metric & Bin (± SEM) ===")
+    logger.info("\n=== Mean Perplexity by Metric & Bin (± SEM) ===")
     logger.info(agg.to_string(index=False))
 
 
 def main(
     input_path: str,
-    output_dir: str = "bin_surprisal_out",
+    output_dir: str = "bin_perplexity_out",
     text_field: str = "sentence",
     n_bins: int = 10,
     title: str = None,
     palette: str = "deep",
 ):
     if title is None:
-        title = f"Mean Surprisal vs. {text_field.capitalize()} Complexity (Quantile Bins)"
-    return evaluate_surprisal_per_bin(
+        title = f"Mean Perplexity vs. {text_field.capitalize()} Complexity (Quantile Bins)"
+    return evaluate_perplexity_per_bin(
         input_path=input_path,
         output_dir=output_dir,
         text_field=text_field,
