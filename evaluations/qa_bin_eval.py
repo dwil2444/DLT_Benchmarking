@@ -40,6 +40,10 @@ def compute_dlt_discourse(text: str) -> float:
     """Compute just the discourse cost from the dlt score"""
     return compute_dlt_complexity_normalized(text, full=False)["discourse"]
 
+def get_dlt_dict(text: str) -> float:
+    """Get the dict of dlt values to combine later"""
+    return compute_dlt_complexity_normalized(text, full=False)
+
 
 def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
     """Helper to safely compute a metric with logging."""
@@ -48,23 +52,49 @@ def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
     except Exception as e:
         logger.error(f"{key} failed on: {text[:80]}... ({e})")
         return default
+    
+def safe_compute_dlt(func, text: str, key: str, default: dict = {}) -> dict:
+    """Helper to safely compute a metric with logging."""
+    try:
+        return func(text)
+    except Exception as e:
+        logger.error(f"{key} failed on: {text[:80]}... ({e})")
+        return default
 
 
-def compute_all_metrics(text: str) -> dict:
+def compute_all_metrics(text: str, just_dlt:bool) -> dict:
+
+    dlt_dict = safe_compute_dlt(get_dlt_dict, text, "DLT_Dict")
+    dlt_core_val = dlt_dict["total"]
+    dlt_full_val = dlt_dict["total"] + dlt_dict["discourse"]
+    dlt_storage_val = dlt_dict["normalized_storage"]
+    dlt_integration_val = dlt_dict["normalized_integration"]
+    dlt_discourse_val = dlt_dict["discourse"]
 
     
     """Compute dependency-based syntactic complexity metrics for a single sentence."""
-    return {
-        "dlt_core": safe_compute(compute_dlt_core, text, "DLT-Core"),
-        "dlt_full": safe_compute(compute_dlt_full, text, "DLT-Full"),
-        "dlt_storage": safe_compute(compute_dlt_storage, text, "DLT-Storage"),
-        "dlt_integration": safe_compute(compute_dlt_integration, text, "DLT-Integration"),
-        "dlt_discourse": safe_compute(compute_dlt_discourse, text, "DLT-Discourse"),
-        "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
-        "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
-        "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
-        "length": safe_compute(lambda t: len(t.split(" ")), text, "Length"),
-    }
+
+    if just_dlt:
+        return {
+            "dlt_core": dlt_core_val,
+            "dlt_full": dlt_full_val,
+            "dlt_storage": dlt_storage_val,
+            "dlt_integration": dlt_integration_val,
+            "dlt_discourse": dlt_discourse_val,
+         }
+
+    else:
+        return {
+            "dlt_core": dlt_core_val,
+            "dlt_full": dlt_full_val,
+            "dlt_storage": dlt_storage_val,
+            "dlt_integration": dlt_integration_val,
+            "dlt_discourse": dlt_discourse_val,
+            "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
+            "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
+            "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
+            "length": safe_compute(lambda t: len(t.split(" ")), text, "Length"),
+        }
 
 
 def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
@@ -181,13 +211,11 @@ def quantile_bins(series: pd.Series, n_bins: int) -> pd.Series:
         return pd.qcut(ranks, q=n_bins, labels=False, duplicates="drop") + 1
     
 
-def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int, output_dir:str, csv_filename:str, text_field:str, title:str, plot_filename:str):
+def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int, output_dir:str, csv_filename:str, text_field:str, title:str, plot_filename:str, metric_names:list):
     
     df = pd.DataFrame(rows)
 
     # Create quantile bins PER METRIC
-    metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "dlt_discourse", "tunit_len", "mdl", "sub_clause", "length"]
-    #metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "dlt_discourse"]
     long_frames = []
     for m in metric_names:
         # Skip degenerate metric (all equal)
@@ -267,6 +295,7 @@ def evaluate_per_bin(
     csv_filename: str = "bin_stats.csv",
     title: str = "Accuracy vs. Complexity (Quantile Bins)",
     palette: str = "deep",
+    just_dlt:bool=False,
 ):
     """
     Evaluate accuracy per complexity bin for each metric and save a CSV + seaborn plot.
@@ -287,7 +316,7 @@ def evaluate_per_bin(
     rows = []
     for rec in tqdm(records, desc="Evaluating LLM Responses"):
         text = rec.get(text_field, "")
-        metrics = compute_all_metrics(text)
+        metrics = compute_all_metrics(text, just_dlt)
         gold = rec.get("gold_answer", "")
         pred = rec.get("model_response", "")
         acc = is_correct(pred, gold) #
@@ -304,15 +333,33 @@ def evaluate_per_bin(
         rows.append(base)
 
 
-    csv_filename = model_name + "_bin_stats_accuracy.csv"
-    title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
-    plot_filename = model_name + "_accuracy_by_complexity_bins.pdf"
-    plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename)
+    if just_dlt:
 
-    csv_filename = model_name + "_bin_stats_f1.csv"
-    title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
-    plot_filename = model_name + "_f1_score_by_complexity_bins.pdf"
-    plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename)
+        metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "dlt_discourse"]
+
+        csv_filename = model_name + "_bin_stats_accuracy_DLT_" + str(n_bins) + "_bins.csv"
+        title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
+        plot_filename = model_name + "_accuracy_by_complexity_bins_DLT_" + str(n_bins) + "_bins.pdf"
+        plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename, metric_names)
+
+        csv_filename = model_name + "_bin_stats_f1_DLT_" + str(n_bins) + "_bins.csv"
+        title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
+        plot_filename = model_name + "_f1_score_by_complexity_bins_DLT_" + str(n_bins) + "_bins.pdf"
+        plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names)
+
+    else:
+
+        metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "dlt_discourse", "tunit_len", "mdl", "sub_clause", "length"]
+    
+        csv_filename = model_name + "_bin_stats_accuracy_" + str(n_bins) + "_bins.csv"
+        title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
+        plot_filename = model_name + "_accuracy_by_complexity_bins_" + str(n_bins) + "_bins.pdf"
+        plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename, metric_names)
+
+        csv_filename = model_name + "_bin_stats_f1_" + str(n_bins) + "_bins.csv"
+        title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
+        plot_filename = model_name + "_f1_score_by_complexity_bins_" + str(n_bins) + "_bins.pdf"
+        plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names)
 
 
 def main(
@@ -323,6 +370,7 @@ def main(
     n_bins: int = 10,
     title: str = None,
     palette: str = "deep",
+    just_dlt: bool = False,
 ):
     """
     CLI entry that forwards to evaluate_per_bin with some defaults.
@@ -337,6 +385,7 @@ def main(
         n_bins=int(n_bins),
         title=title,
         palette=palette,
+        just_dlt=just_dlt,
     )
 
 
