@@ -17,59 +17,99 @@ REFERENT_POS = {"NOUN", "PROPN", "NUM", "VERB"}
 
 
 def compute_dlt_complexity_normalized(text: str, 
-                                      full: bool=False):
+                                      full: bool=False,
+                                      agg: str=None):
+    """
+    Compute normalized DLT complexity for text.
+
+    Args:
+        text (str): Input text (sentence or passage).
+        full (bool): Whether to include discourse cost in total.
+        agg (str or None): Aggregation strategy for multi-sentence input.
+            - None: treat entire text as one unit (default).
+            - "mean": average score across sentences.
+            - "max": maximum score across sentences.
+            - "sum": sum of scores across sentences.
+
+    Returns:
+        dict: complexity values (normalized_storage, normalized_integration, discourse, total).
+              If agg != None, values are aggregated accordingly.
+    """
     doc = nlp(text)
-    token_count = len([t for t in doc if t.dep_ != "punct"])
-    open_predictions = []
-    storage_trace = []
-    integration_total = 0
-    discourse_total = 0
-    referent_count = 0
 
-    for token in doc:
-        if token.dep_ != "punct":
-            start = min(token.i, token.head.i) + 1
-            end = max(token.i, token.head.i)
-            intervening = doc[start:end]
-            integration_cost = sum(1 for tok in intervening if tok.pos_ in REFERENT_POS) + sum(0.5 for tok in intervening if tok.pos_ == "PRON")
-            integration_total += integration_cost
+    def _compute_for_doc(doc):
+        token_count = len([t for t in doc if t.dep_ != "punct"])
+        open_predictions = []
+        storage_trace = []
+        integration_total = 0
+        discourse_total = 0
+        referent_count = 0
 
-            is_referent = token.pos_ in REFERENT_POS
-            discourse_total += int(is_referent)
-            referent_count += int(is_referent)
+        for token in doc:
+            if token.dep_ != "punct":
+                start = min(token.i, token.head.i) + 1
+                end = max(token.i, token.head.i)
+                intervening = doc[start:end]
+                integration_cost = sum(1 for tok in intervening if tok.pos_ in REFERENT_POS)
+                integration_total += integration_cost
 
-            storage_trace.append(len(open_predictions))
+                is_referent = token.pos_ in REFERENT_POS
+                discourse_total += int(is_referent)
+                referent_count += int(is_referent)
 
-            resolved_predictions = []
-            for ptype, head in open_predictions:
-                if (
-                    (ptype == "expecting_subject" and token.dep_ in {"nsubj", "csubj"} and token.head == head)
-                    or (ptype == "expecting_verb" and token.pos_ == "VERB" and token.head == head)
-                    or (ptype == "expecting_object" and token.dep_ in {"dobj", "obj"} and token.head == head)
-                ):
-                    resolved_predictions.append((ptype, head))
+                storage_trace.append(len(open_predictions))
 
-            open_predictions = [p for p in open_predictions if p not in resolved_predictions]
+                resolved_predictions = []
+                for ptype, head in open_predictions:
+                    if (
+                        (ptype == "expecting_subject" and token.dep_ in {"nsubj", "csubj"} and token.head == head)
+                        or (ptype == "expecting_verb" and token.pos_ == "VERB" and token.head == head)
+                        or (ptype == "expecting_object" and token.dep_ in {"dobj", "obj"} and token.head == head)
+                    ):
+                        resolved_predictions.append((ptype, head))
 
-            if token.dep_ in {"mark", "relcl", "acl", "ccomp", "advcl"}:
-                open_predictions.extend([("expecting_subject", token), ("expecting_verb", token)])
-            if token.dep_ in {"nsubj", "csubj"}:
-                open_predictions.append(("expecting_verb", token))
-            if token.pos_ == "VERB":
-                open_predictions.append(("expecting_object", token))
+                open_predictions = [p for p in open_predictions if p not in resolved_predictions]
 
-    max_storage = max(storage_trace) if storage_trace else 0
-    normalized_storage = max_storage / token_count if token_count else 0
-    normalized_integration = integration_total / referent_count if referent_count else 0
-    total = normalized_storage + normalized_integration
-    if full:
-        total += discourse_total
-    return {
-        "normalized_storage": normalized_storage,
-        "normalized_integration": normalized_integration,
-        "discourse": discourse_total,
-        "total": total
-    }
+                if token.dep_ in {"mark", "relcl", "acl", "ccomp", "advcl"}:
+                    open_predictions.extend([("expecting_subject", token), ("expecting_verb", token)])
+                if token.dep_ in {"nsubj", "csubj"}:
+                    open_predictions.append(("expecting_verb", token))
+                if token.pos_ == "VERB":
+                    open_predictions.append(("expecting_object", token))
+
+        max_storage = max(storage_trace) if storage_trace else 0
+        normalized_storage = max_storage / token_count if token_count else 0
+        normalized_integration = integration_total / referent_count if referent_count else 0
+        total = normalized_storage + normalized_integration
+        if full:
+            total += discourse_total
+        return {
+            "normalized_storage": normalized_storage,
+            "normalized_integration": normalized_integration,
+            "discourse": discourse_total,
+            "total": total
+        }
+
+    if agg is None:
+        # Default: treat entire text as one unit
+        return _compute_for_doc(doc)
+    else:
+        scores = []
+        for sent in doc.sents:
+            scores.append(_compute_for_doc(sent))
+        # aggregate per field
+        aggregated = {}
+        for key in scores[0].keys():
+            vals = [s[key] for s in scores]
+            if agg == "mean":
+                aggregated[key] = sum(vals) / len(vals)
+            elif agg == "max":
+                aggregated[key] = max(vals)
+            elif agg == "sum":
+                aggregated[key] = sum(vals)
+            else:
+                raise ValueError(f"Unknown agg: {agg}")
+        return aggregated
 
 
 def load_questions(filepath: str) -> List[str]:

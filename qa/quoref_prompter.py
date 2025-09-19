@@ -148,13 +148,31 @@ class QuorefPrompter(BasePrompter):
             probs = F.softmax(step_logits, dim=-1)
             ent = torch.sum(torch.special.entr(probs), dim=-1)  # [batch]
             step_entropies.append(ent.item())
-
+        #return float(torch.tensor(step_entropies).mean().item())
         # Average entropy across generated tokens
-        return float(torch.tensor(step_entropies).mean().item())
+        return float(torch.tensor(step_entropies).max().item())
 
-    @torch.no_grad()
-    def compute_surprisal(self, example) -> float:
-        """Compute mean token-level surprisal (negative log probability of observed tokens)."""
+
+    def compute_perplexity(self, example,
+                           max_new_tokens: int = 128,
+                           num_beams: int = 1) -> float:
+        """
+        Compute perplexity of the model's generated response.
+
+        Perplexity is defined as the exponentiated average negative
+        log-likelihood (NLL) of the generated tokens:
+
+            PPL = exp( -1/T * sum_t log p(x_t | x_<t) )
+
+        Args:
+            example: QA example with fields (instruction, context, question).
+            max_new_tokens (int): maximum number of tokens to generate.
+            num_beams (int): beam width (1 = greedy decoding).
+
+        Returns:
+            float: perplexity of the generated sequence.
+        """
+        # Build prompt and tokenize
         prompt_text = self.build_prompt(example)
         input_data = self.tokenizer.apply_chat_template(
             prompt_text,
@@ -162,77 +180,32 @@ class QuorefPrompter(BasePrompter):
             return_tensors="pt",
             return_dict=True
         ).to(self.model.device)
-        input_ids = input_data["input_ids"]  # [1, seq_len]
-        attention_mask = input_data["attention_mask"]
-        outputs = self.model(input_ids=input_ids, attention_mask=attention_mask)
-        logits = outputs.logits  # [1, seq_len, vocab_size]
-        # Shift so that for each position t, we look at p(x_t | x_<t)
-        shift_logits = logits[:, :-1, :]
-        shift_labels = input_ids[:, 1:]
-        log_probs = F.log_softmax(shift_logits, dim=-1)  # log p distribution
-        # Gather log p of the actual tokens
-        token_log_probs = log_probs.gather(-1, shift_labels.unsqueeze(-1)).squeeze(-1)
-        # Surprisal = - log p
-        surprisals = -token_log_probs
-        # Mask out padding
-        mask = attention_mask[:, 1:].bool()
-        mean_surprisal = (surprisals * mask).sum() / mask.sum()
-        return mean_surprisal.detach().item()
 
-    @torch.no_grad()
-    def compute_answer_surprisal(self, example) -> float:
-        """
-        Compute mean token-level surprisal of the gold answer
-        given the context + question prompt.
+        # Generate with output scores
+        outputs = self.model.generate(
+            **input_data,
+            max_new_tokens=max_new_tokens,
+            pad_token_id=self.tokenizer.eos_token_id,
+            eos_token_id=[self.tokenizer.eos_token_id],
+            num_beams=num_beams,
+            do_sample=False,
+            return_dict_in_generate=True,
+            output_scores=True
+        )
 
-        Surprisal = - log p(gold_token | prompt + previous gold tokens)
-        """
-        # 1. Build prompt
-        prompt_text = self.build_prompt(example)
+        # Get generated token IDs (excluding prompt)
+        gen_ids = outputs.sequences[:, input_data["input_ids"].shape[1]:]
 
-        # 2. Tokenize prompt and gold answer separately
-        prompt_ids = self.tokenizer.apply_chat_template(
-            prompt_text,
-            add_generation_prompt=True,
-            return_tensors="pt",
-            return_dict=True
-        )["input_ids"].to(self.model.device)
+        # Compute NLL per token from step logits
+        log_probs = []
+        for step_logits, token_id in zip(outputs.scores, gen_ids[0]):
+            probs = F.log_softmax(step_logits, dim=-1)  # [vocab]
+            log_probs.append(probs[0, token_id].item())
 
-        answer_ids = self.tokenizer(
-            example.gold_answers[0],  # assume first gold span
-            return_tensors="pt",
-            add_special_tokens=False
-        )["input_ids"].to(self.model.device)
-
-        # 3. Concatenate [prompt + gold_answer]
-        input_ids = torch.cat([prompt_ids, answer_ids], dim=1)
-        attention_mask = torch.ones_like(input_ids)
-
-        # 4. Forward pass
-        outputs = self.model(input_ids=input_ids, attention_mask=attention_mask)
-        logits = outputs.logits  # [1, seq_len, vocab]
-
-        # 5. Slice logits so we only score gold answer tokens
-        shift_logits = logits[:, :-1, :]
-        shift_labels = input_ids[:, 1:]
-
-        # Log probs for all tokens
-        log_probs = F.log_softmax(shift_logits, dim=-1)
-
-        # Indices corresponding to gold answer tokens
-        answer_start = prompt_ids.shape[1]
-        answer_end = input_ids.shape[1]
-        answer_labels = shift_labels[:, answer_start:answer_end]
-
-        # Gather log probs for gold answer tokens
-        token_log_probs = log_probs[:, answer_start - 1:answer_end - 1, :]
-        gold_log_probs = token_log_probs.gather(-1, answer_labels.unsqueeze(-1)).squeeze(-1)
-
-        # Surprisal = - log p
-        surprisals = -gold_log_probs
-        mean_surprisal = surprisals.mean().item()
-
-        return mean_surprisal
+        # Average NLL and exponentiate
+        nll = -sum(log_probs) / len(log_probs)
+        perplexity = float(torch.exp(torch.tensor(nll)))
+        return perplexity
 
     @torch.no_grad()
     def run(self, example, max_new_tokens=1024, temperature=None, ) -> str:
@@ -294,14 +267,14 @@ class QuorefPrompter(BasePrompter):
     def format_result(self,
                       example, response: str,
                       entropy: float,
-                      surprisal: float) -> dict:
+                      perplexity: float) -> dict:
         return {
             "id": example.id,
             "context": example.context,
             "question": example.question,
             "gold_answer": example.gold_answers,
             "entropy": entropy,
-            "surprisal": surprisal,
+            "perplexity": perplexity,
             "model_response": response,
         }
 
