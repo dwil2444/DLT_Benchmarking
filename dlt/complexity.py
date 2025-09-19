@@ -50,7 +50,7 @@ def compute_dlt_complexity_normalized(text: str,
                 start = min(token.i, token.head.i) + 1
                 end = max(token.i, token.head.i)
                 intervening = doc[start:end]
-                integration_cost = sum(1 for tok in intervening if tok.pos_ in REFERENT_POS)
+                integration_cost = sum(1 for tok in intervening if tok.pos_ in REFERENT_POS) + sum(0.5 for tok in intervening if tok.pos_ == "PRON")
                 integration_total += integration_cost
 
                 is_referent = token.pos_ in REFERENT_POS
