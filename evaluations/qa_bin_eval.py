@@ -211,7 +211,7 @@ def quantile_bins(series: pd.Series, n_bins: int) -> pd.Series:
         return pd.qcut(ranks, q=n_bins, labels=False, duplicates="drop") + 1
     
 
-def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int, output_dir:str, csv_filename:str, text_field:str, title:str, plot_filename:str, metric_names:list):
+def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int, output_dir:str, csv_filename:str, text_field:str, title:str, plot_filename:str, metric_names:list, auto_ylim:bool=True):
     
     df = pd.DataFrame(rows)
 
@@ -233,6 +233,7 @@ def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int
 
     long_df = pd.concat(long_frames, ignore_index=True)
 
+
     # Aggregate accuracy + variability per (metric, bin)
     agg = (
         long_df.groupby(["metric", "bin"])
@@ -246,6 +247,7 @@ def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int
     agg["sem_accuracy"] = agg["std_accuracy"] / agg["n"]**0.5
     agg = agg.sort_values(by=["metric", "bin"]).reset_index(drop=True)
 
+
     # Save CSV
     csv_path = Path(output_dir) / csv_filename
     agg.to_csv(csv_path, index=False)
@@ -254,6 +256,8 @@ def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int
     # Plot with error bands (SEM)
     sns.set(style="whitegrid")
     plt.figure(figsize=(10, 6))
+
+    
     for metric, sub in agg.groupby("metric"):
         x = sub["bin"]
         y = sub["accuracy"]
@@ -266,7 +270,16 @@ def plot_results(rows:list, eval_type:str, eval_type_description:str, n_bins:int
     plt.ylabel(eval_type_description)
     plt.title(title)
     plt.xticks(sorted(agg["bin"].unique()))
-    plt.ylim(0.0, 1.0)
+
+    if auto_ylim:
+        # Adaptive y-limits with small margin
+        y_min, y_max = agg["accuracy"].min(), agg["accuracy"].max()
+        margin = 0.05 * (y_max - y_min) if y_max > y_min else 0.05
+        plt.ylim(max(0.0, y_min - margin), min(1.0, y_max + margin))
+    else:
+        # Default fixed [0,1]
+        plt.ylim(0.0, 1.0)
+
     plt.legend(title="Metric", loc="best")
     plt.tight_layout()
     plot_path_pdf = Path(output_dir) / plot_filename
@@ -296,6 +309,7 @@ def evaluate_per_bin(
     title: str = "Accuracy vs. Complexity (Quantile Bins)",
     palette: str = "deep",
     just_dlt:bool=False,
+    auto_ylim:bool=True,
 ):
     """
     Evaluate accuracy per complexity bin for each metric and save a CSV + seaborn plot.
@@ -340,12 +354,12 @@ def evaluate_per_bin(
         csv_filename = model_name + "_bin_stats_accuracy_DLT_" + str(n_bins) + "_bins.csv"
         title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
         plot_filename = model_name + "_accuracy_by_complexity_bins_DLT_" + str(n_bins) + "_bins.pdf"
-        plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename, metric_names)
+        plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename, metric_names, auto_ylim=auto_ylim)
 
         csv_filename = model_name + "_bin_stats_f1_DLT_" + str(n_bins) + "_bins.csv"
         title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
         plot_filename = model_name + "_f1_score_by_complexity_bins_DLT_" + str(n_bins) + "_bins.pdf"
-        plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names)
+        plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names, auto_ylim=auto_ylim)
 
     else:
 
@@ -354,12 +368,12 @@ def evaluate_per_bin(
         csv_filename = model_name + "_bin_stats_accuracy_" + str(n_bins) + "_bins.csv"
         title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
         plot_filename = model_name + "_accuracy_by_complexity_bins_" + str(n_bins) + "_bins.pdf"
-        plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename, metric_names)
+        plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename, metric_names, auto_ylim=auto_ylim)
 
         csv_filename = model_name + "_bin_stats_f1_" + str(n_bins) + "_bins.csv"
         title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
         plot_filename = model_name + "_f1_score_by_complexity_bins_" + str(n_bins) + "_bins.pdf"
-        plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names)
+        plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names, auto_ylim=auto_ylim)
 
 
 def main(
@@ -371,6 +385,7 @@ def main(
     title: str = None,
     palette: str = "deep",
     just_dlt: bool = False,
+    auto_ylim:bool=True,
 ):
     """
     CLI entry that forwards to evaluate_per_bin with some defaults.
@@ -386,6 +401,7 @@ def main(
         title=title,
         palette=palette,
         just_dlt=just_dlt,
+        auto_ylim=auto_ylim,
     )
 
 
