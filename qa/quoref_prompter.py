@@ -106,71 +106,23 @@ class QuorefPrompter(BasePrompter):
         return mean_entropy.item()
 
     @torch.no_grad()
-    def compute_generation_entropy(self, example,
-                                   max_new_tokens: int = 128,
-                                   num_beams: int = 1) -> float:
+    def compute_generation_entropy(
+            self, example,
+            max_new_tokens: int = 128,
+            num_beams: int = 1,
+            use_peak: bool = True
+    ) -> float:
         """
-        Compute the average token-level entropy over the model's
-        generated answer sequence.
+        Compute entropy over the model's generated tokens.
 
         Args:
             example: QA example with fields (instruction, context, question).
-            max_new_tokens (int): maximum number of tokens to generate.
+            max_new_tokens (int): max new tokens to generate.
             num_beams (int): beam width (1 = greedy decoding).
+            use_peak (bool): if True, return peak entropy; else return mean.
 
         Returns:
-            float: mean entropy (bits) across generated tokens.
-        """
-        # Build prompt and tokenize
-        prompt_text = self.build_prompt(example)
-        input_data = self.tokenizer.apply_chat_template(
-            prompt_text,
-            add_generation_prompt=True,
-            return_tensors="pt",
-            return_dict=True
-        ).to(self.model.device)
-
-        # Generate with output scores
-        outputs = self.model.generate(
-            **input_data,
-            max_new_tokens=max_new_tokens,
-            pad_token_id=self.tokenizer.eos_token_id,
-            eos_token_id=[self.tokenizer.eos_token_id],
-            num_beams=num_beams,
-            do_sample=False,
-            return_dict_in_generate=True,
-            output_scores=True
-        )
-
-        # Entropy at each generation step
-        step_entropies = []
-        for step_logits in outputs.scores:  # list of [batch, vocab]
-            probs = F.softmax(step_logits, dim=-1)
-            ent = torch.sum(torch.special.entr(probs), dim=-1)  # [batch]
-            step_entropies.append(ent.item())
-        #return float(torch.tensor(step_entropies).mean().item())
-        # Average entropy across generated tokens
-        return float(torch.tensor(step_entropies).max().item())
-
-
-    def compute_perplexity(self, example,
-                           max_new_tokens: int = 128,
-                           num_beams: int = 1) -> float:
-        """
-        Compute perplexity of the model's generated response.
-
-        Perplexity is defined as the exponentiated average negative
-        log-likelihood (NLL) of the generated tokens:
-
-            PPL = exp( -1/T * sum_t log p(x_t | x_<t) )
-
-        Args:
-            example: QA example with fields (instruction, context, question).
-            max_new_tokens (int): maximum number of tokens to generate.
-            num_beams (int): beam width (1 = greedy decoding).
-
-        Returns:
-            float: perplexity of the generated sequence.
+            float: peak or mean entropy (bits) across generated tokens.
         """
         # Build prompt and tokenize
         prompt_text = self.build_prompt(example)
@@ -194,18 +146,136 @@ class QuorefPrompter(BasePrompter):
         )
 
         # Get generated token IDs (excluding prompt)
-        gen_ids = outputs.sequences[:, input_data["input_ids"].shape[1]:]
+        gen_ids = outputs.sequences[:, input_data["input_ids"].shape[1]:][0]
 
-        # Compute NLL per token from step logits
+        step_entropies = []
+        for step_logits, token_id in zip(outputs.scores, gen_ids):
+            # Skip if EOS or pad
+            if token_id in [self.tokenizer.eos_token_id, self.tokenizer.pad_token_id]:
+                continue
+            probs = F.softmax(step_logits, dim=-1)
+            ent = torch.sum(torch.special.entr(probs), dim=-1)  # [batch]
+            step_entropies.append(ent.item())
+
+        if not step_entropies:
+            return 0.0
+
+        if use_peak:
+            return max(step_entropies)
+        else:
+            return sum(step_entropies) / len(step_entropies)
+
+    @torch.no_grad()
+    def compute_perplexity(
+            self,
+            example,
+            max_new_tokens: int = 128,
+            num_beams: int = 1,
+    ) -> float:
+        """
+        Compute perplexity of the model's generated response.
+
+        Perplexity is defined as the exponentiated average negative
+        log-likelihood (NLL) of the generated tokens:
+
+            PPL = exp( -1/T * sum_t log p(x_t | x_<t) )
+
+        Args:
+            example: QA example with fields (instruction, context, question).
+            max_new_tokens (int): maximum number of tokens to generate.
+            num_beams (int): beam width (1 = greedy decoding).
+
+        Returns:
+            float: perplexity of the generated sequence (ignores EOS/pad tokens).
+        """
+        # Build prompt and tokenize
+        prompt_text = self.build_prompt(example)
+        input_data = self.tokenizer.apply_chat_template(
+            prompt_text,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True
+        ).to(self.model.device)
+
+        # Generate with output scores
+        outputs = self.model.generate(
+            **input_data,
+            max_new_tokens=max_new_tokens,
+            pad_token_id=self.tokenizer.eos_token_id,
+            eos_token_id=[self.tokenizer.eos_token_id],
+            num_beams=num_beams,
+            do_sample=False,
+            return_dict_in_generate=True,
+            output_scores=True
+        )
+
+        # Get generated token IDs (excluding prompt)
+        gen_ids = outputs.sequences[:, input_data["input_ids"].shape[1]:][0]
+
         log_probs = []
-        for step_logits, token_id in zip(outputs.scores, gen_ids[0]):
-            probs = F.log_softmax(step_logits, dim=-1)  # [vocab]
+        for step_logits, token_id in zip(outputs.scores, gen_ids):
+            # Skip EOS or pad
+            if token_id in [self.tokenizer.eos_token_id, self.tokenizer.pad_token_id]:
+                continue
+            probs = F.log_softmax(step_logits, dim=-1)  # [batch, vocab]
             log_probs.append(probs[0, token_id].item())
 
-        # Average NLL and exponentiate
+        if not log_probs:
+            return float("inf")  # undefined perplexity if no valid tokens
+
         nll = -sum(log_probs) / len(log_probs)
         perplexity = float(torch.exp(torch.tensor(nll)))
         return perplexity
+
+
+    @torch.no_grad()
+    def compute_pseudo_perplexity(self, example) -> float:
+        """
+        Compute pseudo-perplexity of the prompt (context + question).
+        For each token t in the input, compute -log p(w_t | w_<t),
+        average across tokens, and exponentiate.
+
+        Args:
+            example: QA example with fields (instruction, context, question).
+
+        Returns:
+            float: pseudo-perplexity of the prompt (lower = more familiar).
+        """
+        # Build prompt and tokenize
+        prompt_text = self.build_prompt(example)
+        input_data = self.tokenizer.apply_chat_template(
+            prompt_text,
+            add_generation_prompt=False,  # we only care about the input text
+            return_tensors="pt",
+            return_dict=True
+        ).to(self.model.device)
+
+        input_ids = input_data["input_ids"][0]  # shape: [seq_len]
+        attention_mask = input_data["attention_mask"][0]
+
+        # Forward pass to get logits for all positions
+        outputs = self.model(input_ids=input_ids.unsqueeze(0),
+                             attention_mask=attention_mask.unsqueeze(0))
+        logits = outputs.logits.squeeze(0)  # [seq_len, vocab]
+
+        # Compute log-prob of the *true* token at each position
+        log_probs = F.log_softmax(logits, dim=-1)
+        token_log_probs = log_probs[range(len(input_ids)), input_ids]
+
+        # Ignore the first token (no context to predict it) and any padding
+        valid_mask = attention_mask.bool()
+        valid_mask[0] = False  # skip first token
+
+        valid_token_log_probs = token_log_probs[valid_mask]
+
+        if valid_token_log_probs.numel() == 0:
+            return float("inf")
+
+        # Negative log-likelihood per token
+        nll = -valid_token_log_probs.mean().item()
+
+        # Exponentiate to get pseudo-perplexity
+        return float(torch.exp(torch.tensor(nll)))
 
     @torch.no_grad()
     def run(self, example, max_new_tokens=1024, temperature=None, ) -> str:
@@ -264,10 +334,13 @@ class QuorefPrompter(BasePrompter):
         ans = re.sub(r"</?[^>]+>", "", ans)
         return ans.strip()
 
+
     def format_result(self,
-                      example, response: str,
+                      example,
+                      response: str,
                       entropy: float,
-                      perplexity: float) -> dict:
+                      perplexity: float,
+                      pseudo_perplexity: float) -> dict:
         return {
             "id": example.id,
             "context": example.context,
@@ -275,6 +348,7 @@ class QuorefPrompter(BasePrompter):
             "gold_answer": example.gold_answers,
             "entropy": entropy,
             "perplexity": perplexity,
+            "pseudo_perplexity": pseudo_perplexity,
             "model_response": response,
         }
 

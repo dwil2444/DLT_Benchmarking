@@ -57,7 +57,8 @@ def evaluate_quoref(
     ]
 
     squad_metric = evaluate.load("squad")
-    results = squad_metric.compute(predictions=predictions, references=references)
+    results = squad_metric.compute(predictions=predictions,
+                                   references=references)
 
     logger.info(f"Evaluated {len(data)} examples on {model_name}")
     logger.info(f"Exact Match (EM): {results['exact_match']:.2f}")

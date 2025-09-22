@@ -12,7 +12,8 @@ class BasePrompter(ABC):
     def format_result(self, example,
                       response: str,
                       entropy: float,
-                      complexity:float) -> dict:
+                      perplexity: float,
+                      pseudo_perplexity: float) -> dict:
         """Convert example + model outputs into a standardized result dict."""
         pass
 
@@ -39,4 +40,9 @@ class BasePrompter(ABC):
 
     @abstractmethod
     def compute_perplexity(self, example) -> float:
+        pass
+
+
+    @abstractmethod
+    def compute_pseudo_perplexity(self, example) -> float:
         pass
