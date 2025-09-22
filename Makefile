@@ -8,7 +8,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := Qwen#$(firstword $(subst /, ,$(MODEL)))
+MODEL_ID := gemma#$(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= asset
 
 
@@ -94,7 +94,7 @@ quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf
 	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)/$(MODEL_ID)_outputs" \
 		--text_field "question" \
-		--n_bins 5 \
+		--n_bins 6 \
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
 		--model_name $(MODEL_ID) \
 		--just_dlt True \
