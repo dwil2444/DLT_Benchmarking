@@ -31,9 +31,8 @@ def answer_questions(input_json: str,
                                     max_new_tokens,
                                     temperature,)
             entropy = prompter.compute_generation_entropy(example=example)
-            #surprisal = prompter.compute_answer_surprisal(example=example)
             perplexity = prompter.compute_perplexity(example=example)
-            # entropy = prompter.compute_entropy(example)
+            pseudo_perplexity = prompter.compute_pseudo_perplexity(example=example)
         except Exception as e:
             logger.error(f"Generation failed: {e}")
             response = "[GENERATION ERROR]"
@@ -42,7 +41,8 @@ def answer_questions(input_json: str,
         result = prompter.format_result(example,
                                         response,
                                         entropy,
-                                        perplexity)
+                                        perplexity,
+                                        pseudo_perplexity)
         logger.info(f"Response: {response}")
         logger.info("="*100)
         results.append(result)

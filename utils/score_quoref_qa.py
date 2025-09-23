@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+import json
+from pathlib import Path
+from typing import Dict, Any
+import fire
+import evaluate
+from utils.logger import CustomLogger
+
+logger = CustomLogger(__name__)
+
+
+def evaluate_quoref(
+    json_path: str,
+    model_name: str = "llama"
+) -> Dict[str, Any]:
+    """
+    Evaluate EM and F1 on a JSON/JSONL file of model responses using HF's SQuAD metric.
+
+    Args:
+        json_path (str): Path to the JSON/JSONL file with records containing:
+                         - "id": str
+                         - "gold_answer": List[str]
+                         - "model_response": str
+        model_name (str): Name of the model (for logging).
+
+    Returns:
+        Dict[str, Any]: Dictionary containing "exact_match" and "f1" scores.
+    """
+    path = Path(json_path)
+    text = path.read_text(encoding="utf-8")
+
+    # Load JSON or JSONL
+    if text.lstrip().startswith("["):
+        data = json.loads(text)
+    else:
+        data = [json.loads(line) for line in text.splitlines() if line.strip()]
+
+    if not isinstance(data, list):
+        raise ValueError("Input file must be a JSON array or JSONL")
+
+    predictions = [
+        {
+            "id": rec["id"],
+            "prediction_text": rec.get("model_response", "")
+        }
+        for rec in data
+    ]
+    references = [
+        {
+            "id": rec["id"],
+            "answers": {
+                "text": rec.get("gold_answer", []),
+                "answer_start": [0] * len(rec.get("gold_answer", [])),
+            },
+        }
+        for rec in data
+    ]
+
+    squad_metric = evaluate.load("squad")
+    results = squad_metric.compute(predictions=predictions,
+                                   references=references)
+
+    logger.info(f"Evaluated {len(data)} examples on {model_name}")
+    logger.info(f"Exact Match (EM): {results['exact_match']:.2f}")
+    logger.info(f"F1 Score: {results['f1']:.2f}")
+    return results
+
+
+if __name__ == "__main__":
+    fire.Fire(evaluate_quoref)
