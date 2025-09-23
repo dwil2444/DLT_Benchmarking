@@ -101,21 +101,23 @@ quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf
 		--auto_ylim True
 
 
-quoref_bin_entropy: quoref_qa
+quoref_bin_entropy:
 	@echo "Creating Plot for Entropy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
+	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--text_field "question" \
+		--n_bins 20 \
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
 
 
-quoref_bin_surprisal: quoref_qa
-	@echo "Creating Plot for Surprisal per Bin: $(MODEL_ID)"
+quoref_bin_perplexity: quoref_qa
+	@echo "Creating Plot for Perplexity per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_surprisal --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
+	$(PYTHON) -m evaluations.qa_bin_perplexity --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--text_field "question" \
+		--n_bins 20 \
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
 
 
