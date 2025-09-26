@@ -1,15 +1,33 @@
-from dlt.complexity import compute_dlt_complexity_normalized
+#https://huggingface.co/docs/transformers/model_doc/roberta?usage=AutoModel#transformers.RobertaConfig
 
-text = "I have a friend named Jordan and they are nice."
+import torch
+from transformers import AutoTokenizer, RobertaForMaskedLM
+import numpy as np
 
-complexity_dict = compute_dlt_complexity_normalized(text)
+tokenizer = AutoTokenizer.from_pretrained("FacebookAI/roberta-base")
+model = RobertaForMaskedLM.from_pretrained("abhi1nandy2/Europarl-roberta-base")
+inputs = tokenizer("Plants create several things through a process known as photosynthesis", "photosynthesis", "<mask>", return_attention_mask = True, return_token_type_ids=True, return_tensors="pt").to(model.device)
 
-print(complexity_dict)
+input_ids = inputs["input_ids"]
+token_type_ids = inputs["token_type_ids"]
+attention_mask = inputs["attention_mask"]
 
-dlt_dict = {}
+print(inputs)
+print("==" * 50)
+print(input_ids)
+print("==" * 50)
+print(token_type_ids)
+print("==" * 50)
+print(attention_mask)
 
-dlt_core_val = dlt_dict["total"]
-dlt_full_val = dlt_dict["total"] + dlt_dict["discourse"]
-dlt_storage_val = dlt_dict["normalized_storage"]
-dlt_integration_val = dlt_dict["normalized_integration"]
-dlt_discourse_val = dlt_dict["discourse"]
+with torch.no_grad():
+    outputs = model(input_ids, attention_mask, token_type_ids)
+    logits = outputs.logits
+
+print(outputs)
+
+mask_token_index = (inputs.input_ids == tokenizer.mask_token_id)[0].nonzero(as_tuple=True)[0]
+predicted_token_id = logits[0, mask_token_index].argmax(axis=-1)
+predicted_token = tokenizer.decode(predicted_token_id)
+
+print(f"The predicted token is: {predicted_token}")
