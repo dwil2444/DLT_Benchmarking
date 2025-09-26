@@ -8,7 +8,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := Qwen#$(firstword $(subst /, ,$(MODEL)))
+MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= asset
 
 
@@ -109,6 +109,11 @@ quoref_bin_entropy:
 		--text_field "question" \
 		--n_bins 20 \
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
+
+
+quoref_entropy_analysis:
+	$(PYTHON) -m evaluations.entropy_analysis --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" \
+		--csv_filename "$(OUTPUT_DIR)/$(MODEL_ID)_entropy_stats.csv" > $(LOG_DIR)/eea.log 2> $(LOG_DIR)/eea.err
 
 
 quoref_bin_perplexity: quoref_qa
