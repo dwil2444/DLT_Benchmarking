@@ -13,6 +13,7 @@ from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
+from complexity_metrics.lexical_complexity import compute_lexical_complexity
 import evaluate
 
 
@@ -71,6 +72,10 @@ def compute_all_metrics(text: str, just_dlt:bool) -> dict:
     dlt_integration_val = dlt_dict["normalized_integration"]
     dlt_discourse_val = dlt_dict["discourse"]
 
+    lexical_complexity_dict = compute_lexical_complexity(text)
+    lexical_complexity_avg = lexical_complexity_dict["avg_complexity"]
+    lexical_complexity_max = lexical_complexity_dict["max_complexity"]
+
     
     """Compute dependency-based syntactic complexity metrics for a single sentence."""
 
@@ -81,6 +86,8 @@ def compute_all_metrics(text: str, just_dlt:bool) -> dict:
             "dlt_storage": dlt_storage_val,
             "dlt_integration": dlt_integration_val,
             "dlt_discourse": dlt_discourse_val,
+            "lexical_complexity_avg": lexical_complexity_avg,
+            "lexical_complexity_max": lexical_complexity_max
          }
 
     else:
@@ -94,6 +101,8 @@ def compute_all_metrics(text: str, just_dlt:bool) -> dict:
             "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
             "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
             "length": safe_compute(lambda t: len(t.split(" ")), text, "Length"),
+            "lexical_complexity_avg": lexical_complexity_avg,
+            "lexical_complexity_max": lexical_complexity_max
         }
 
 
@@ -349,7 +358,7 @@ def evaluate_per_bin(
 
     if just_dlt:
 
-        metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "dlt_discourse"]
+        metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "dlt_discourse", "lexical_complexity_avg", "lexical_complexity_max"]
 
         csv_filename = model_name + "_bin_stats_accuracy_DLT_" + str(n_bins) + "_bins.csv"
         title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
@@ -363,7 +372,7 @@ def evaluate_per_bin(
 
     else:
 
-        metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "dlt_discourse", "tunit_len", "mdl", "sub_clause", "length"]
+        metric_names = ["dlt_core", "dlt_full", "dlt_storage", "dlt_integration", "dlt_discourse", "tunit_len", "mdl", "sub_clause", "length", "lexical_complexity_avg", "lexical_complexity_max"]
     
         csv_filename = model_name + "_bin_stats_accuracy_" + str(n_bins) + "_bins.csv"
         title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
