@@ -8,7 +8,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := Qwen#$(firstword $(subst /, ,$(MODEL)))
+MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= asset
 
 
@@ -101,25 +101,21 @@ quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf
 		--auto_ylim True
 
 
+quoref_stratified_entropy:
+	@echo "Stratified Entropy v Complexity analysis for $(MODEL_ID)"
+	$(PYTHON) -m evaluations.entropy_r_vs_u --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" \
+		--output_dir  "$(OUTPUT_DIR)" \
+		--n_bins 4 > $(LOG_DIR)/eervu.log 2> $(LOG_DIR)/eervu.err
+
+	$(PYTHON) -m evaluations.entropy_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs.csv" \
+		--output_dir  "$(OUTPUT_DIR)" \
+		--plot_filename "$(MODEL_ID)_rvs.pdf" > $(LOG_DIR)/eep.log 2> $(LOG_DIR)/eep.err
+
+
 quoref_bin_entropy:
 	@echo "Creating Plot for Entropy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
-		--output_dir  "$(OUTPUT_DIR)" \
-		--text_field "question" \
-		--n_bins 20 \
-		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
-
-
-quoref_entropy_analysis:
-	$(PYTHON) -m evaluations.entropy_analysis --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" \
-		--csv_filename "$(OUTPUT_DIR)/$(MODEL_ID)_entropy_stats.csv" > $(LOG_DIR)/eea.log 2> $(LOG_DIR)/eea.err
-
-
-quoref_bin_perplexity: quoref_qa
-	@echo "Creating Plot for Perplexity per Bin: $(MODEL_ID)"
-	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_perplexity --input_path "$(OUTPUT_DIR)/quoref_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--text_field "question" \
 		--n_bins 20 \
