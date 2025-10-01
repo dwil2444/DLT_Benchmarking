@@ -84,11 +84,7 @@ def compute_lexical_complexity(sentence:str, freq_weight:float=1.0, len_weight:f
 
 if __name__ == "__main__":
 
-    sentence = "I had a grapefruit, a banana, and some cereal for breakfast. Yay!"
-    complexity_dict = compute_lexical_complexity(sentence, syllable_weight=3.0)
-
-    print("Avg complexity:", complexity_dict["avg_complexity"])
-    print("Max complexity:", complexity_dict["max_complexity"])
+    pass
 
 
 

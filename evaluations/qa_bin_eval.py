@@ -365,10 +365,10 @@ def evaluate_per_bin(
         plot_filename = model_name + "_accuracy_by_complexity_bins_DLT_" + str(n_bins) + "_bins.pdf"
         plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename, metric_names, auto_ylim=auto_ylim)
 
-        csv_filename = model_name + "_bin_stats_f1_DLT_" + str(n_bins) + "_bins.csv"
-        title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
-        plot_filename = model_name + "_f1_score_by_complexity_bins_DLT_" + str(n_bins) + "_bins.pdf"
-        plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names, auto_ylim=auto_ylim)
+        # csv_filename = model_name + "_bin_stats_f1_DLT_" + str(n_bins) + "_bins.csv"
+        # title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
+        # plot_filename = model_name + "_f1_score_by_complexity_bins_DLT_" + str(n_bins) + "_bins.pdf"
+        # plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names, auto_ylim=auto_ylim)
 
     else:
 
@@ -376,13 +376,13 @@ def evaluate_per_bin(
     
         csv_filename = model_name + "_bin_stats_accuracy_" + str(n_bins) + "_bins.csv"
         title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
-        plot_filename = model_name + "_accuracy_by_complexity_bins_" + str(n_bins) + "_bins.pdf"
+        plot_filename = model_name + "_accuracy_by_complexity_bins_" + str(n_bins) + "_bins_LC_1_1_1.pdf"
         plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename, metric_names, auto_ylim=auto_ylim)
 
-        csv_filename = model_name + "_bin_stats_f1_" + str(n_bins) + "_bins.csv"
-        title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
-        plot_filename = model_name + "_f1_score_by_complexity_bins_" + str(n_bins) + "_bins.pdf"
-        plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names, auto_ylim=auto_ylim)
+        # csv_filename = model_name + "_bin_stats_f1_" + str(n_bins) + "_bins.csv"
+        # title_f1 = title + " F1 Score vs. Complexity (Quantile Bins)"
+        # plot_filename = model_name + "_f1_score_by_complexity_bins_" + str(n_bins) + "_bins.pdf"
+        # plot_results(rows, "f1_score", "F1 Score", n_bins, output_dir, csv_filename, text_field, title_f1, plot_filename, metric_names, auto_ylim=auto_ylim)
 
 
 def main(
