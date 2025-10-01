@@ -318,3 +318,10 @@ sample.py
 *.mk
 
 evaluations/qa_bin_eval_correlations.py
+evaluations/analyze_syntaxgym_entropy.py
+evaluations/strat_*
+evaluations/entropy_plots.py
+qa/run_syntaxgym.py
+qa/syntaxgym_prompter.py
+
+tagging/

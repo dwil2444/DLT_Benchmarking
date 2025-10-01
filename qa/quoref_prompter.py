@@ -2,6 +2,7 @@
 from qa.promptbuilder import ChatPromptBuilder
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
 import re
+import math
 import torch
 import torch.special
 import torch.nn.functional as F
@@ -153,8 +154,9 @@ class QuorefPrompter(BasePrompter):
             # Skip if EOS or pad
             if token_id in [self.tokenizer.eos_token_id, self.tokenizer.pad_token_id]:
                 continue
+            # print probs values
             probs = F.softmax(step_logits, dim=-1)
-            ent = torch.sum(torch.special.entr(probs), dim=-1)  # [batch]
+            ent = torch.sum(torch.special.entr(probs), dim=-1) / math.log(2)  # [batch]
             step_entropies.append(ent.item())
 
         if not step_entropies:
