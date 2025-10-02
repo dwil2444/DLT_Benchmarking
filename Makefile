@@ -8,7 +8,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
+MODEL_ID := meta-llama#$(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= asset
 
 
@@ -91,12 +91,12 @@ quoref_qa: #quoref_preprocessing
 
 quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
-	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
+	$(PYTHON) -m evaluations.qa_bin_eval_fixed --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)/$(MODEL_ID)_outputs_LC" \
 		--text_field "question" \
-		--n_bins 20 \
-		--title "$(MODEL_ID) Quoref LC 1 1 1" > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
+		--n_bins 6 \ > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
 		--model_name $(MODEL_ID) \
+		--dataset Quoref \
 		--just_dlt False \
 		--auto_ylim True
 

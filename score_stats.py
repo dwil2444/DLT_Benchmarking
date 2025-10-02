@@ -45,8 +45,8 @@ def get_correlations_all_models(models:list, n_bins:int):
 
     for model in models:
 
-        acc_csv_path = "outputs/" + model + "_outputs/" + model + "_bin_stats_accuracy_" + str(n_bins) + "_bins.csv"
-        f1_csv_path = "outputs/" + model + "_outputs/" + model + "_bin_stats_f1_" + str(n_bins) + "_bins.csv"
+        acc_csv_path = "outputs/" + model + "_outputs_LC/" + model + "_bin_stats_correct_" + str(n_bins) + "_bins.csv"
+        f1_csv_path = "outputs/" + model + "_outputs_LC/" + model + "_bin_stats_f1_score_" + str(n_bins) + "_bins.csv"
 
         correlation, _, _ = get_csv_stats(acc_csv_path, f1_csv_path)
 
@@ -72,7 +72,7 @@ def get_variance_all_models(models:list):
 if __name__ == "__main__":
 
     models = ["gemma", "meta-llama", "mistralai", "Qwen"]
-    n_bins = 10
+    n_bins = 6
 
     get_correlations_all_models(models, n_bins)
 

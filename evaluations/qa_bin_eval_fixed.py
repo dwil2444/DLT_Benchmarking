@@ -72,7 +72,7 @@ def compute_all_metrics(text: str, just_dlt:bool) -> dict:
     dlt_integration_val = dlt_dict["normalized_integration"]
     dlt_discourse_val = dlt_dict["discourse"]
 
-    lexical_complexity_dict = compute_lexical_complexity(text)
+    lexical_complexity_dict = compute_lexical_complexity(text, len_weight=0.0, syllable_weight=0.0)
     lexical_complexity_avg = lexical_complexity_dict["avg_complexity"]
     lexical_complexity_max = lexical_complexity_dict["max_complexity"]
 
@@ -291,8 +291,8 @@ def plot_results(rows:list,
             logger.warning(f"Metric '{m}' is constant; skipping binning.")
             continue
         # bins = quantile_bins(df[m], n_bins=n_bins)
-        sampled = cut_only(df[["id", eval_type, m]].copy(), m, n_bins=n_bins)
-        #sampled = cut_and_sample(df[["id", eval_type, m]].copy(), m, n_bins=n_bins)
+        #sampled = cut_only(df[["id", eval_type, m]].copy(), m, n_bins=n_bins)
+        sampled = cut_and_sample(df[["id", eval_type, m]].copy(), m, n_bins=n_bins)
         sampled["metric"] = m
         long_frames.append(sampled)
 
@@ -351,8 +351,8 @@ def plot_results(rows:list,
     plt.legend(title="Metric", loc="best")
     plt.tight_layout()
     plot_path_pdf = Path(output_dir) / plot_filename
-    plot_path_png = Path(output_dir) / plot_filename.replace(".pdf", ".png")
-    plot_path_svg =Path(output_dir) / plot_filename.replace(".pdf", ".svg")
+    plot_path_png = Path(output_dir) / plot_filename.replace(".pdf", "_LC_1_0_0.png")
+    plot_path_svg =Path(output_dir) / plot_filename.replace(".pdf", "_LC_1_0_0.svg")
     plt.savefig(plot_path_pdf, format="pdf", 
                 bbox_inches="tight", transparent=True)
     plt.savefig(plot_path_png, format="png", 
@@ -375,6 +375,7 @@ def evaluate_per_bin(
     plot_filename: str = "f1_score_by_complexity_bins.pdf",
     csv_filename: str = "bin_stats.csv",
     title: str = "Accuracy vs. Complexity (Equal-Width Bins)",
+    dataset: str= "",
     palette: str = "deep",
     just_dlt:bool=False,
     auto_ylim:bool=True,
@@ -437,7 +438,7 @@ def evaluate_per_bin(
 
     for eval_type, eval_desc, base_name in tasks:
         csv_filename = f"{model_name}_bin_stats_{eval_type}{suffix}_{n_bins}_bins.csv"
-        title_cur = f"{title} {eval_desc} vs. Complexity (Equal-Width Bins)"
+        title_cur = f"{title} {eval_desc} vs. Complexity (Equal-Width Bins): {dataset}"
         plot_filename = f"{model_name}_{base_name}{suffix}_{n_bins}_bins.pdf"
 
         plot_results(
@@ -462,6 +463,7 @@ def main(
     text_field: str = "sentence",
     n_bins: int = 10,
     title: str = None,
+    dataset: str = "",
     palette: str = "deep",
     just_dlt: bool = False,
     auto_ylim:bool=True,
@@ -478,6 +480,7 @@ def main(
         text_field=text_field,
         n_bins=int(n_bins),
         title=title,
+        dataset=dataset,
         palette=palette,
         just_dlt=just_dlt,
         auto_ylim=auto_ylim,

@@ -362,7 +362,7 @@ def evaluate_per_bin(
 
         csv_filename = model_name + "_bin_stats_accuracy_DLT_" + str(n_bins) + "_bins.csv"
         title_acc = title + " Accuracy vs. Complexity (Quantile Bins)"
-        plot_filename = model_name + "_accuracy_by_complexity_bins_DLT_" + str(n_bins) + "_bins.pdf"
+        plot_filename = model_name + "_accuracy_by_complexity_bins_DLT_" + str(n_bins) + "_bins_LC_1_1_1.pdf"
         plot_results(rows, "correct", "Accuracy", n_bins, output_dir, csv_filename, text_field, title_acc, plot_filename, metric_names, auto_ylim=auto_ylim)
 
         # csv_filename = model_name + "_bin_stats_f1_DLT_" + str(n_bins) + "_bins.csv"
