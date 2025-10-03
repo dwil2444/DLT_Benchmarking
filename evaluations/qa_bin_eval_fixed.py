@@ -72,7 +72,7 @@ def compute_all_metrics(text: str, just_dlt:bool) -> dict:
     dlt_integration_val = dlt_dict["normalized_integration"]
     dlt_discourse_val = dlt_dict["discourse"]
 
-    lexical_complexity_dict = compute_lexical_complexity(text, len_weight=0.0, syllable_weight=0.0)
+    lexical_complexity_dict = compute_lexical_complexity(text, freq_weight=0.0, len_weight=1.0, syllable_weight=0.0)
     lexical_complexity_avg = lexical_complexity_dict["avg_complexity"]
     lexical_complexity_max = lexical_complexity_dict["max_complexity"]
 
@@ -351,8 +351,8 @@ def plot_results(rows:list,
     plt.legend(title="Metric", loc="best")
     plt.tight_layout()
     plot_path_pdf = Path(output_dir) / plot_filename
-    plot_path_png = Path(output_dir) / plot_filename.replace(".pdf", "_LC_1_0_0.png")
-    plot_path_svg =Path(output_dir) / plot_filename.replace(".pdf", "_LC_1_0_0.svg")
+    plot_path_png = Path(output_dir) / plot_filename.replace(".pdf", "_LC_0_1_0.png")
+    plot_path_svg =Path(output_dir) / plot_filename.replace(".pdf", "_LC_0_1_0.svg")
     plt.savefig(plot_path_pdf, format="pdf", 
                 bbox_inches="tight", transparent=True)
     plt.savefig(plot_path_png, format="png", 
