@@ -290,14 +290,14 @@ class QuorefPrompter(BasePrompter):
                       example,
                       response: str,
                       entropy: float,
-                      perplexity: float,) -> dict:
+                      surprisal: float,) -> dict:
         return {
             "id": example.id,
             "context": example.context,
             "question": example.question,
             "gold_answer": example.gold_answers,
             "entropy": entropy,
-            "perplexity": perplexity,
+            "surprisal": surprisal,
             "model_response": response,
         }
 

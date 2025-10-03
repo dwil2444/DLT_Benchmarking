@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+from typing import List, Dict, Any, Union
+import pandas as pd
+import numpy as np
+from tqdm import tqdm
+from fire import Fire
+from tabulate import tabulate
+from scipy.stats import ttest_rel
+
+from utils.logger import CustomLogger
+from dlt.complexity import compute_dlt_complexity_normalized
+from complexity_metrics.tunit_length import compute_mean_tunit_length
+from complexity_metrics.dependency_length import compute_mean_dependency_length
+from complexity_metrics.num_sub_clauses import count_subordinate_clauses
+
+logger = CustomLogger(__name__)
+
+
+# -----------------------
+# Complexity metric utils
+# -----------------------
+
+def compute_dlt_core(text: str) -> float:
+    return compute_dlt_complexity_normalized(text, full=False)["total"]
+
+def compute_dlt_full(text: str) -> float:
+    return compute_dlt_complexity_normalized(text, full=True)["total"]
+
+def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
+    try:
+        return float(func(text))
+    except Exception as e:
+        logger.error(f"{key} failed on: {text[:80]}... ({e})")
+        return default
+
+def compute_all_metrics(text: str) -> dict:
+    return {
+        "dlt_core": safe_compute(compute_dlt_core, text, "DLT-Core"),
+        "dlt_full": safe_compute(compute_dlt_full, text, "DLT-Full"),
+        "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
+        "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
+        "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
+        "length": safe_compute(lambda t: len(t.split(" ")), text, "Length"),
+    }
+
+
+# -----------------------
+# Data loading
+# -----------------------
+
+def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
+    path = Path(path)
+    with path.open("r", encoding="utf-8") as f:
+        first = f.read(1)
+        f.seek(0)
+        if first == "[":
+            data = json.load(f)
+        else:
+            data = [json.loads(line) for line in f if line.strip()]
+    if not isinstance(data, list):
+        raise ValueError("Input must be a JSON array or JSONL")
+    return data
+
+
+# -----------------------
+# R vs U Robust Analysis (Surprisal)
+# -----------------------
+
+def r_vs_u_analysis_surprisal(
+    input_path: str,
+    n_bins: int = 10,
+    n_reps: int = 100,
+    seed: int = 42,
+    output_dir: str = "rvsu_surprisal_out",
+):
+    np.random.seed(seed)
+    records = load_records(input_path)
+    os.makedirs(output_dir, exist_ok=True)
+
+    rows = []
+    for rec in tqdm(records, desc="Computing complexity metrics"):
+        text = rec.get("question", "")
+        metrics = compute_all_metrics(text)
+        surprisal_val = float(rec.get("surprisal", 0.0))
+        base = {"id": rec.get("id", None), "surprisal": surprisal_val}
+        base.update(metrics)
+        rows.append(base)
+
+    df = pd.DataFrame(rows)
+    metric_names = ["dlt_core", "dlt_full", "tunit_len", "mdl", "sub_clause", "length"]
+
+    results = []
+    all_diffs = []  # per-rep diffs
+
+    for m in metric_names:
+        if df[m].nunique(dropna=True) <= 1:
+            logger.error(f"Metric '{m}' is constant; skipping R vs U.")
+            continue
+
+        tmp = df[["id", "surprisal", m]].copy()
+        tmp["bin"] = pd.cut(tmp[m], bins=n_bins, labels=False, include_lowest=True)
+        tmp = tmp.dropna(subset=["bin"])
+        tmp["bin"] = tmp["bin"].astype(int)
+
+        bin_counts = tmp["bin"].value_counts().sort_index()
+        min_bin_size = bin_counts.min()
+
+        if min_bin_size < 2:
+            logger.error(f"Metric '{m}': too few samples in one or more bins, skipping.")
+            continue
+
+        diffs = []
+        for rep in range(n_reps):
+            # U set: equal sample size from each bin
+            U_parts = []
+            for b in sorted(tmp["bin"].unique()):
+                U_parts.append(tmp[tmp["bin"] == b].sample(n=min_bin_size))
+            U_df = pd.concat(U_parts, ignore_index=True)
+
+            # R set: random sample of same total size
+            total_size = len(U_df)
+            R_df = tmp.sample(n=total_size)
+
+            diffs.append(R_df["surprisal"].mean() - U_df["surprisal"].mean())
+
+        diffs = np.array(diffs)
+        mean_diff = diffs.mean()
+        std_diff = diffs.std(ddof=1)
+        cohen_d = mean_diff / std_diff if std_diff > 0 else 0.0
+        t_stat, p_val = ttest_rel(diffs, np.zeros_like(diffs))
+
+        results.append([
+            m,
+            total_size,
+            n_reps,
+            mean_diff,
+            std_diff,
+            cohen_d,
+            p_val,
+        ])
+
+        for i, d in enumerate(diffs):
+            all_diffs.append({"metric": m, "rep": i, "diff": d})
+
+    # Log results
+    if results:
+        table = tabulate(
+            results,
+            headers=["Metric", "N (R=U)", "Reps", "Mean Δ(R-U)", "Std Δ", "Cohen's d", "p-value"],
+            tablefmt="github",
+            floatfmt=".4f",
+        )
+        logger.info("\n=== R vs U Robust Analysis (Surprisal) ===\n" + table)
+
+        # Save per-rep diffs
+        diffs_df = pd.DataFrame(all_diffs)
+        diffs_path = Path(output_dir) / "rvsu_surprisal_diffs.csv"
+        diffs_df.to_csv(diffs_path, index=False)
+        logger.info(f"Saved per-repetition diffs to {diffs_path}")
+
+    else:
+        logger.error("No valid metrics for R vs U analysis (surprisal).")
+
+
+def main(
+    input_path: str,
+    n_bins: int = 10,
+    n_reps: int = 100,
+    seed: int = 42,
+    output_dir: str = "rvsu_surprisal_out",
+):
+    return r_vs_u_analysis_surprisal(
+        input_path=input_path,
+        n_bins=n_bins,
+        n_reps=n_reps,
+        seed=seed,
+        output_dir=output_dir,
+    )
+
+
+if __name__ == "__main__":
+    Fire(main)

@@ -20,10 +20,8 @@ logger = CustomLogger(__name__)
 def compute_dlt_core(text: str) -> float:
     return compute_dlt_complexity_normalized(text, full=False)["total"]
 
-
 def compute_dlt_full(text: str) -> float:
     return compute_dlt_complexity_normalized(text, full=True)["total"]
-
 
 def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
     try:
@@ -31,7 +29,6 @@ def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
     except Exception as e:
         logger.error(f"{key} failed on: {text[:80]}... ({e})")
         return default
-
 
 def compute_all_metrics(text: str) -> dict:
     return {
@@ -59,8 +56,6 @@ def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
 
 
 def quantile_bins(series: pd.Series, n_bins: int) -> pd.Series:
-    """
-    """
     try:
         return pd.qcut(series, q=n_bins, labels=False, duplicates="drop") + 1
     except ValueError:
@@ -134,6 +129,8 @@ def evaluate_entropy_per_bin(
     # Plot with variance bands
     sns.set(style="whitegrid")
     plt.figure(figsize=(10, 6))
+
+    all_y = []  # collect all values to compute limits
     for metric, sub in agg.groupby("metric"):
         x = sub["bin"]
         y = sub["mean_entropy"]
@@ -141,6 +138,15 @@ def evaluate_entropy_per_bin(
 
         plt.plot(x, y, marker=None, label=metric)
         plt.fill_between(x, y - err, y + err, alpha=0.2)
+
+        all_y.extend((y - err).tolist())
+        all_y.extend((y + err).tolist())
+
+    # Dynamically set y-axis limits with small margin
+    if all_y:
+        y_min, y_max = min(all_y), max(all_y)
+        margin = 0.05 * (y_max - y_min if y_max > y_min else 1)
+        plt.ylim(y_min - margin, y_max + margin)
 
     plt.xlabel(f"Complexity Quantile Bin (1 = lowest {text_field} complexity)")
     plt.ylabel("Mean Entropy")
