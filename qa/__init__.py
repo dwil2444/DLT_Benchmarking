@@ -2,11 +2,12 @@ from typing import Type
 from qa.base_prompter import BasePrompter
 from qa.quoref_prompter import QuorefPrompter
 from qa.qasrl_prompter import QASRLPrompter
-
+from qa.squad_prompter import SquadPrompter
 
 PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
     "quoref": QuorefPrompter,
     "qasrl": QASRLPrompter,
+    "squad": SquadPrompter,
 }
 
 
