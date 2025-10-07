@@ -9,7 +9,7 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 from fire import Fire
 from scipy.stats import skew
-from tabulate import tabulate  # <-- new import
+from tabulate import tabulate
 
 from utils.logger import CustomLogger
 from dlt.complexity import compute_dlt_complexity_normalized
@@ -84,8 +84,8 @@ def plot_complexity_distributions(
     rows = []
     for rec in tqdm(records, desc="Computing complexity metrics"):
         #text = rec.get(text_field, "")
-        text = rec.get("context", "") + " "
-        text += rec.get("question", "")
+        # text = rec.get("context", "") + " "
+        text = rec.get("question", "")
         metrics = compute_all_metrics(text)
         base = {"id": rec.get("id", None)}
         base.update(metrics)

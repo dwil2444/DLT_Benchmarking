@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import os
+import re
 from pathlib import Path
 from typing import List, Dict, Any, Union
 import pandas as pd
@@ -9,6 +10,8 @@ from tqdm import tqdm
 from fire import Fire
 from tabulate import tabulate
 from scipy.stats import ttest_rel
+from spacy.lang.en.stop_words import STOP_WORDS
+from lexicalrichness import LexicalRichness
 
 from utils.logger import CustomLogger
 from dlt.complexity import compute_dlt_complexity_normalized
@@ -17,7 +20,6 @@ from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
 
 logger = CustomLogger(__name__)
-
 
 # -----------------------
 # Complexity metric utils
@@ -43,9 +45,28 @@ def compute_all_metrics(text: str) -> dict:
         "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
         "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
-        "length": safe_compute(lambda t: len(t.split(" ")), text, "Length"),
+        "length": safe_compute(lambda t: len(t.split()), text, "Length"),
     }
 
+# -----------------------
+# Lexical complexity utils
+# -----------------------
+
+_WORD_RE = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
+
+def tokenize_words(text: str):
+    return _WORD_RE.findall(text)
+
+def compute_lexical_complexity(text: str) -> dict:
+    tokens = tokenize_words(text)
+    if not tokens:
+        return {"lex_ttr": 0.0, "lex_density": 0.0, "avg_word_len": 0.0}
+
+    ttr = len(set(t.lower() for t in tokens)) / len(tokens)
+    content = [t for t in tokens if t.lower() not in STOP_WORDS]
+    density = len(content) / len(tokens)
+    avg_len = np.mean([len(t) for t in tokens])
+    return {"lex_ttr": ttr, "lex_density": density, "avg_word_len": avg_len}
 
 # -----------------------
 # Data loading
@@ -64,37 +85,55 @@ def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
         raise ValueError("Input must be a JSON array or JSONL")
     return data
 
-
 # -----------------------
-# R vs U Robust Analysis
+# R vs U Robust Analysis (with optional lexical control)
 # -----------------------
 
 def r_vs_u_analysis(
     input_path: str,
-    value_field: str = "entropy",  # <--- choose "entropy" or "surprisal"
+    value_field: str = "entropy",  # or "surprisal"
     n_bins: int = 10,
     n_reps: int = 100,
     seed: int = 42,
     output_dir: str = "rvsu_out",
+    control_for_lexical: bool = True,
 ):
     np.random.seed(seed)
     records = load_records(input_path)
     os.makedirs(output_dir, exist_ok=True)
 
+    # Compute syntactic + lexical metrics
     rows = []
-    for rec in tqdm(records, desc=f"Computing complexity metrics ({value_field})"):
+    for rec in tqdm(records, desc=f"Computing metrics ({value_field})"):
         text = rec.get("question", "")
-        metrics = compute_all_metrics(text)
+        syntactic = compute_all_metrics(text)
+        lexical = compute_lexical_complexity(text)
         val = float(rec.get(value_field, 0.0))
         base = {"id": rec.get("id", None), value_field: val}
-        base.update(metrics)
+        base.update(syntactic)
+        base.update(lexical)
         rows.append(base)
 
     df = pd.DataFrame(rows)
+
+    # Lexical control: keep middle quartiles of TTR and avg word length
+    if control_for_lexical: # TODO: Caroline
+        q_low_ttr, q_high_ttr = df["lex_ttr"].quantile([0.25, 0.75])
+        q_low_len, q_high_len = df["avg_word_len"].quantile([0.25, 0.75])
+        mask = (
+            df["lex_ttr"].between(q_low_ttr, q_high_ttr)
+            & df["avg_word_len"].between(q_low_len, q_high_len)
+        )
+        df = df[mask].reset_index(drop=True)
+        logger.info(
+            f"Lexical control active: retained {len(df)} samples "
+            f"({mask.mean() * 100:.2f}% of total)"
+        )
+
     metric_names = ["dlt_core", "dlt_full", "tunit_len", "mdl", "sub_clause", "length"]
 
     results = []
-    all_diffs = []  # to store per-rep diffs
+    all_diffs = []
 
     for m in metric_names:
         if df[m].nunique(dropna=True) <= 1:
@@ -115,13 +154,11 @@ def r_vs_u_analysis(
 
         diffs = []
         for rep in range(n_reps):
-            # U set: sample min_bin_size from each bin
-            U_parts = []
-            for b in sorted(tmp["bin"].unique()):
-                U_parts.append(tmp[tmp["bin"] == b].sample(n=min_bin_size))
+            # U set: balanced sampling per bin
+            U_parts = [tmp[tmp["bin"] == b].sample(n=min_bin_size) for b in sorted(tmp["bin"].unique())]
             U_df = pd.concat(U_parts, ignore_index=True)
 
-            # R set: sample the same total size randomly
+            # R set: random sample of equal total size
             total_size = len(U_df)
             R_df = tmp.sample(n=total_size)
 
@@ -143,11 +180,10 @@ def r_vs_u_analysis(
             p_val,
         ])
 
-        # Save diffs for CSV
         for i, d in enumerate(diffs):
             all_diffs.append({"metric": m, "rep": i, "diff": d})
 
-    # Log results in Markdown table
+    # Report
     if results:
         table = tabulate(
             results,
@@ -165,23 +201,25 @@ def r_vs_u_analysis(
         )
         logger.info(f"\n=== R vs U Robust Analysis ({value_field}) ===\n" + table)
 
-        # Save diffs CSV
         diffs_df = pd.DataFrame(all_diffs)
         diffs_path = Path(output_dir) / f"rvsu_diffs_{value_field}.csv"
         diffs_df.to_csv(diffs_path, index=False)
         logger.info(f"Saved per-repetition diffs to {diffs_path}")
-
     else:
         logger.error("No valid metrics for R vs U analysis.")
 
+# -----------------------
+# CLI
+# -----------------------
 
 def main(
     input_path: str,
-    value_field: str = "entropy",  # pass "entropy" or "surprisal"
+    value_field: str = "entropy",
     n_bins: int = 10,
     n_reps: int = 100,
     seed: int = 42,
     output_dir: str = "rvsu_out",
+    control_for_lexical: bool = True,
 ):
     return r_vs_u_analysis(
         input_path=input_path,
@@ -190,8 +228,8 @@ def main(
         n_reps=n_reps,
         seed=seed,
         output_dir=output_dir,
+        control_for_lexical=control_for_lexical,
     )
-
 
 if __name__ == "__main__":
     Fire(main)
