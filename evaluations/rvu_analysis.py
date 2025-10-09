@@ -11,13 +11,14 @@ from fire import Fire
 from tabulate import tabulate
 from scipy.stats import ttest_rel
 from spacy.lang.en.stop_words import STOP_WORDS
-from lexicalrichness import LexicalRichness
+#from lexicalrichness import LexicalRichness
 
 from utils.logger import CustomLogger
 from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
+from utils.entropy_complexity_tradeoff import compute_lexical_complexity_freq
 
 logger = CustomLogger(__name__)
 
@@ -107,7 +108,7 @@ def r_vs_u_analysis(
     for rec in tqdm(records, desc=f"Computing metrics ({value_field})"):
         text = rec.get("question", "")
         syntactic = compute_all_metrics(text)
-        lexical = compute_lexical_complexity(text)
+        lexical = compute_lexical_complexity_freq(text)
         val = float(rec.get(value_field, 0.0))
         base = {"id": rec.get("id", None), value_field: val}
         base.update(syntactic)
@@ -118,11 +119,11 @@ def r_vs_u_analysis(
 
     # Lexical control: keep middle quartiles of TTR and avg word length
     if control_for_lexical: # TODO: Caroline
-        q_low_ttr, q_high_ttr = df["lex_ttr"].quantile([0.25, 0.75])
-        q_low_len, q_high_len = df["avg_word_len"].quantile([0.25, 0.75])
+        q_low_ttr, q_high_ttr = df["avg_lexical_complexity"].quantile([0.25, 0.75])
+        #q_low_len, q_high_len = df["avg_word_len"].quantile([0.25, 0.75])
         mask = (
-            df["lex_ttr"].between(q_low_ttr, q_high_ttr)
-            & df["avg_word_len"].between(q_low_len, q_high_len)
+            df["avg_lexical_complexity"].between(q_low_ttr, q_high_ttr)
+            #& df["avg_word_len"].between(q_low_len, q_high_len)
         )
         df = df[mask].reset_index(drop=True)
         logger.info(

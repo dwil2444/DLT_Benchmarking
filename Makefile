@@ -8,8 +8,8 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= asset
+MODEL_ID := Qwen#$(firstword $(subst /, ,$(MODEL)))
+DATASET_NAME ?= quoref
 
 
 # Include config depending on environment
@@ -171,7 +171,8 @@ complexity_skew:
 entropy_complexity_tradeoff:
 	@echo "Tradeoff Analysis for $(MODEL_ID)"
 	$(PYTHON) -m utils.entropy_complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
-		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity.pdf" > $(LOG_DIR)/uect.log 2> $(LOG_DIR)/uect.err
+		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity_with_lexical_control.pdf" > $(LOG_DIR)/uect.log 2> $(LOG_DIR)/uect.err \
+		--control_for_lexical True
 
 
 surprisal_complexity_tradeoff:

@@ -11,7 +11,9 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 from fire import Fire
 from spacy.lang.en.stop_words import STOP_WORDS
-from lexicalrichness import LexicalRichness
+#from lexicalrichness import LexicalRichness
+from wordfreq import word_frequency
+import math
 
 from utils.logger import CustomLogger
 from dlt.complexity import compute_dlt_complexity_normalized
@@ -70,6 +72,36 @@ def compute_lexical_complexity(text: str) -> dict:
 
     return {"lex_ttr": ttr, "lex_density": density, "avg_word_len": avg_len}
 
+
+def compute_lexical_complexity_freq(text: str) -> dict:
+
+    tokens = tokenize_words(text)
+
+    if not tokens:
+        return {"avg_lexical_complexity": 0.0, "max_lexical_complexity": 0.0}
+    
+    complexities = []
+    
+    for word in tokens:
+
+        word_freq = word_frequency(word, "en", wordlist='best', minimum=0.0) #lower = more complex 
+            
+        try:
+            complexity = -math.log(word_freq) #higher = less frequent, more complex
+        
+        except ValueError: #assign a small frequency/higher negative log value to this value 
+            complexity = 10.0 #TODO how big should I make this? POS tage for proper names? Context?
+
+        complexities.append(complexity)
+
+    avg_complexity = sum(complexities) / len(complexities)
+    max_complexity = max(complexities)
+
+    output_dict = {"avg_lexical_complexity": avg_complexity, "max_lexical_complexity": max_complexity}
+
+    return output_dict
+
+
 # -----------------------
 # Load data
 # -----------------------
@@ -101,7 +133,7 @@ def plot_entropy_vs_complexity(
     for rec in tqdm(records, desc="Computing metrics"):
         text = rec.get(text_field, "")
         syntactic = compute_all_metrics(text)
-        lexical = compute_lexical_complexity(text)
+        lexical = compute_lexical_complexity_freq(text)
         base = {
             "id": rec.get("id", None),
             "entropy": float(rec.get("entropy", 0.0)),
@@ -111,14 +143,15 @@ def plot_entropy_vs_complexity(
         rows.append(base)
 
     df = pd.DataFrame(rows)
+    print(df)
 
     if control_for_lexical: # TODO: Caroline
         # Keep examples within middle quartiles for TTR and avg word length
-        q_low_ttr, q_high_ttr = df["lex_ttr"].quantile([0.25, 0.75])
-        q_low_len, q_high_len = df["avg_word_len"].quantile([0.25, 0.75])
+        q_low_ttr, q_high_ttr = df["avg_lexical_complexity"].quantile([0.25, 0.75])
+        #q_low_len, q_high_len = df["avg_word_len"].quantile([0.25, 0.75])
         mask = (
-            df["lex_ttr"].between(q_low_ttr, q_high_ttr)
-            & df["avg_word_len"].between(q_low_len, q_high_len)
+            df["avg_lexical_complexity"].between(q_low_ttr, q_high_ttr)
+            #& df["avg_word_len"].between(q_low_len, q_high_len)
         )
         df = df[mask].reset_index(drop=True)
         logger.info(
@@ -142,6 +175,7 @@ def plot_entropy_vs_complexity(
 
     plt.tight_layout()
     plt.savefig(output_path, format="pdf", bbox_inches="tight", transparent=True)
+    plt.savefig(output_path.replace(".pdf", ".png"), format="png", bbox_inches="tight")
     logger.info(f"Saved plot to {output_path}")
 
 # -----------------------
