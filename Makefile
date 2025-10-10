@@ -8,8 +8,8 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= asset
+MODEL_ID := gemma#$(firstword $(subst /, ,$(MODEL)))
+DATASET_NAME ?= quoref
 
 
 # Include config depending on environment
