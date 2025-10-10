@@ -171,8 +171,8 @@ complexity_skew:
 entropy_complexity_tradeoff:
 	@echo "Tradeoff Analysis for $(MODEL_ID)"
 	$(PYTHON) -m utils.entropy_complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
-		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity_with_lexical_control.pdf" > $(LOG_DIR)/uect.log 2> $(LOG_DIR)/uect.err \
-		--control_for_lexical True
+		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity_no_lexical_control.pdf" > $(LOG_DIR)/uect.log 2> $(LOG_DIR)/uect.err \
+		--control_for_lexical False
 
 
 surprisal_complexity_tradeoff:

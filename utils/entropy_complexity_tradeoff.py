@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from tqdm import tqdm
 from fire import Fire
 from spacy.lang.en.stop_words import STOP_WORDS
-#from lexicalrichness import LexicalRichness
+from lexicalrichness import LexicalRichness
 from wordfreq import word_frequency
 import math
 
