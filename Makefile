@@ -8,8 +8,8 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := Qwen#$(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= quoref
+MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
+DATASET_NAME ?= asset
 
 
 # Include config depending on environment
@@ -108,7 +108,7 @@ stratified_entropy:
 		--value_field "entropy" \
 		--n_bins 4 > $(LOG_DIR)/eervu.log 2> $(LOG_DIR)/eervu.err
 
-	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs_entropy.csv" \
+	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs_entropy_hdr.csv" \
 		--value_field "entropy" \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--plot_filename "$(MODEL_ID)_rvs_entropy.pdf" > $(LOG_DIR)/eep.log 2> $(LOG_DIR)/eep.err
@@ -121,7 +121,7 @@ stratified_surprisal:
 		--value_field "surprisal" \
 		--n_bins 4 > $(LOG_DIR)/eervus.log 2> $(LOG_DIR)/eervus.err
 
-	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs_surprisal.csv" \
+	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs_surprisal_hdr.csv" \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--value_field "surprisal" \
 		--plot_filename "$(MODEL_ID)_rvs_surprisal.pdf" > $(LOG_DIR)/eeps.log 2> $(LOG_DIR)/eeps.err
@@ -133,7 +133,7 @@ quoref_bin_entropy:
 	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--text_field "question" \
-		--n_bins 20 \
+		--n_bins 8 \
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
 
 
@@ -169,19 +169,26 @@ complexity_skew:
 		--stats_filename "$(DATASET_NAME)_complexity_stats.csv" > $(LOG_DIR)/ucd.log 2> $(LOG_DIR)/ucd.err
 
 entropy_complexity_tradeoff:
-	@echo "Tradeoff Analysis for $(MODEL_ID)"
-	$(PYTHON) -m utils.entropy_complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
-		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity_no_lexical_control.pdf" > $(LOG_DIR)/uect.log 2> $(LOG_DIR)/uect.err \
-		--control_for_lexical False
+	@echo "Entropy Tradeoff Analysis for $(MODEL_ID)"
+	$(PYTHON) -m utils.complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+		--stats_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity.csv" \
+		--target_metric "entropy" \
+		--hdr_coverage 0.38 \
+		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity.pdf" > $(LOG_DIR)/uect.log 2> $(LOG_DIR)/uect.err
 
 
 surprisal_complexity_tradeoff:
-	@echo "Tradeoff Analysis for $(MODEL_ID)"
-	$(PYTHON) -m utils.surprisal_complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+	@echo "Surprisal Tradeoff Analysis for $(MODEL_ID)"
+	$(PYTHON) -m utils.complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+		--stats_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.csv" \
+		--target_metric "surprisal" \
+		--hdr_coverage 0.38 \
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.pdf" > $(LOG_DIR)/usct.log 2> $(LOG_DIR)/usct.err
 
 
+
 analysis_pipeline: entropy_complexity_tradeoff surprisal_complexity_tradeoff stratified_entropy stratified_surprisal
+#nalysis_pipeline: stratified_entropy
 # should we combine context
 default: all
 

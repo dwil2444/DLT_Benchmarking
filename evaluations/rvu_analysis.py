@@ -2,23 +2,23 @@
 import json
 import os
 import re
+import math
 from pathlib import Path
 from typing import List, Dict, Any, Union
-import pandas as pd
+
 import numpy as np
+import pandas as pd
 from tqdm import tqdm
 from fire import Fire
 from tabulate import tabulate
-from scipy.stats import ttest_rel
+from scipy.stats import ttest_rel, gaussian_kde
 from spacy.lang.en.stop_words import STOP_WORDS
-#from lexicalrichness import LexicalRichness
 
 from utils.logger import CustomLogger
 from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
-from utils.entropy_complexity_tradeoff import compute_lexical_complexity_freq
 
 logger = CustomLogger(__name__)
 
@@ -40,6 +40,7 @@ def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
         return default
 
 def compute_all_metrics(text: str) -> dict:
+    """Compute syntactic complexity metrics."""
     return {
         "dlt_core": safe_compute(compute_dlt_core, text, "DLT-Core"),
         "dlt_full": safe_compute(compute_dlt_full, text, "DLT-Full"),
@@ -59,6 +60,7 @@ def tokenize_words(text: str):
     return _WORD_RE.findall(text)
 
 def compute_lexical_complexity(text: str) -> dict:
+    """Compute lexical metrics."""
     tokens = tokenize_words(text)
     if not tokens:
         return {"lex_ttr": 0.0, "lex_density": 0.0, "avg_word_len": 0.0}
@@ -70,10 +72,28 @@ def compute_lexical_complexity(text: str) -> dict:
     return {"lex_ttr": ttr, "lex_density": density, "avg_word_len": avg_len}
 
 # -----------------------
+# HDR computation
+# -----------------------
+
+def get_hdr_mask(series: pd.Series, coverage: float = 0.38) -> pd.Series:
+    """Return boolean mask for samples within the High-Density Region (HDR)."""
+    series = series.dropna()
+    kde = gaussian_kde(series)
+    densities = kde(series)
+    threshold = np.quantile(densities, 1 - coverage)
+    mask = densities >= threshold
+    logger.info(
+        f"HDR ({coverage*100:.0f}%) on {series.name}: density threshold={threshold:.4e}, "
+        f"retained={mask.mean()*100:.2f}%"
+    )
+    return pd.Series(mask, index=series.index)
+
+# -----------------------
 # Data loading
 # -----------------------
 
 def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
+    """Load JSON or JSONL dataset."""
     path = Path(path)
     with path.open("r", encoding="utf-8") as f:
         first = f.read(1)
@@ -87,16 +107,17 @@ def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
     return data
 
 # -----------------------
-# R vs U Robust Analysis (with optional lexical control)
+# R vs U Robust Analysis (with HDR lexical control)
 # -----------------------
 
 def r_vs_u_analysis(
     input_path: str,
-    value_field: str = "entropy",  # or "surprisal"
+    value_field: str = "entropy",
     n_bins: int = 10,
     n_reps: int = 100,
     seed: int = 42,
     output_dir: str = "rvsu_out",
+    hdr_coverage: float = 0.38,
     control_for_lexical: bool = True,
 ):
     np.random.seed(seed)
@@ -108,7 +129,7 @@ def r_vs_u_analysis(
     for rec in tqdm(records, desc=f"Computing metrics ({value_field})"):
         text = rec.get("question", "")
         syntactic = compute_all_metrics(text)
-        lexical = compute_lexical_complexity_freq(text)
+        lexical = compute_lexical_complexity(text)
         val = float(rec.get(value_field, 0.0))
         base = {"id": rec.get("id", None), value_field: val}
         base.update(syntactic)
@@ -117,20 +138,24 @@ def r_vs_u_analysis(
 
     df = pd.DataFrame(rows)
 
-    # Lexical control: keep middle quartiles of TTR and avg word length
-    if control_for_lexical: # TODO: Caroline
-        q_low_ttr, q_high_ttr = df["avg_lexical_complexity"].quantile([0.25, 0.75])
-        #q_low_len, q_high_len = df["avg_word_len"].quantile([0.25, 0.75])
-        mask = (
-            df["avg_lexical_complexity"].between(q_low_ttr, q_high_ttr)
-            #& df["avg_word_len"].between(q_low_len, q_high_len)
-        )
+    # -----------------------
+    # Lexical HDR control
+    # -----------------------
+    if control_for_lexical:
+        logger.info(f"Applying lexical HDR control (coverage={hdr_coverage*100:.0f}%)...")
+        mask_ttr = get_hdr_mask(df["lex_ttr"], coverage=hdr_coverage)
+        mask_len = get_hdr_mask(df["avg_word_len"], coverage=hdr_coverage)
+        mask_density = get_hdr_mask(df["lex_density"], coverage=hdr_coverage)
+        mask = mask_ttr & mask_len & mask_density
         df = df[mask].reset_index(drop=True)
+        retained = mask.mean() * 100
         logger.info(
-            f"Lexical control active: retained {len(df)} samples "
-            f"({mask.mean() * 100:.2f}% of total)"
+            f"HDR lexical control retained {len(df)} samples ({retained:.2f}% of total)"
         )
 
+    # -----------------------
+    # R vs U sampling analysis
+    # -----------------------
     metric_names = ["dlt_core", "dlt_full", "tunit_len", "mdl", "sub_clause", "length"]
 
     results = []
@@ -184,7 +209,9 @@ def r_vs_u_analysis(
         for i, d in enumerate(diffs):
             all_diffs.append({"metric": m, "rep": i, "diff": d})
 
-    # Report
+    # -----------------------
+    # Reporting
+    # -----------------------
     if results:
         table = tabulate(
             results,
@@ -200,10 +227,10 @@ def r_vs_u_analysis(
             tablefmt="github",
             floatfmt=".4f",
         )
-        logger.info(f"\n=== R vs U Robust Analysis ({value_field}) ===\n" + table)
+        logger.info(f"\n=== R vs U Robust Analysis ({value_field}, HDR={hdr_coverage*100:.0f}%) ===\n" + table)
 
         diffs_df = pd.DataFrame(all_diffs)
-        diffs_path = Path(output_dir) / f"rvsu_diffs_{value_field}.csv"
+        diffs_path = Path(output_dir) / f"rvsu_diffs_{value_field}_hdr.csv"
         diffs_df.to_csv(diffs_path, index=False)
         logger.info(f"Saved per-repetition diffs to {diffs_path}")
     else:
@@ -220,6 +247,7 @@ def main(
     n_reps: int = 100,
     seed: int = 42,
     output_dir: str = "rvsu_out",
+    hdr_coverage: float = 0.38,
     control_for_lexical: bool = True,
 ):
     return r_vs_u_analysis(
@@ -229,6 +257,7 @@ def main(
         n_reps=n_reps,
         seed=seed,
         output_dir=output_dir,
+        hdr_coverage=hdr_coverage,
         control_for_lexical=control_for_lexical,
     )
 
