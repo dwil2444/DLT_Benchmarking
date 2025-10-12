@@ -33,9 +33,12 @@ def plot_slope_vs_intercept(
     output_path: str = None,
     #stats_path: str = None,
     text_field: str = "question",
-    #hdr_coverage: float = 0.38,
+    lexical_filtering: bool=False,
+    hdr_coverage: float = 0.38,
 ):
     """Compare before vs after lexical HDR control for a chosen metric (entropy or surprisal)."""
+
+    #TODO implement lexical filtering
 
     if target_metric not in {"entropy", "surprisal"}:
         raise ValueError("target_metric must be 'entropy' or 'surprisal'")
@@ -85,21 +88,24 @@ def plot_slope_vs_intercept(
 
             df = pd.DataFrame(rows)
 
-            # # -----------------------
-            # # HDR lexical filtering (now includes avg_log_freq)
-            # # -----------------------
-            # mask_ttr = get_hdr_mask(df["lex_ttr"], coverage=hdr_coverage)
-            # mask_len = get_hdr_mask(df["avg_word_len"], coverage=hdr_coverage)
-            # mask_density = get_hdr_mask(df["lex_density"], coverage=hdr_coverage)
-            # mask_freq = get_hdr_mask(df["avg_log_freq"], coverage=hdr_coverage)
-            # mask = mask_ttr & mask_len & mask_density
-    
-            # df_after = df[mask].reset_index(drop=True)
-            # retained = mask.mean() * 100
-            # logger.info(
-            #     f"Lexical HDR control applied ({hdr_coverage*100:.0f}%): retained {len(df_after)} samples "
-            #     f"({retained:.2f}% of total)"
-            # )
+            if lexical_filtering:
+                # -----------------------
+                # HDR lexical filtering (now includes avg_log_freq)
+                # -----------------------
+                mask_ttr = get_hdr_mask(df["lex_ttr"], coverage=hdr_coverage)
+                mask_len = get_hdr_mask(df["avg_word_len"], coverage=hdr_coverage)
+                mask_density = get_hdr_mask(df["lex_density"], coverage=hdr_coverage)
+                mask_freq = get_hdr_mask(df["avg_log_freq"], coverage=hdr_coverage)
+                mask = mask_ttr & mask_len & mask_density
+        
+                df_after = df[mask].reset_index(drop=True)
+                retained = mask.mean() * 100
+                logger.info(
+                    f"Lexical HDR control applied ({hdr_coverage*100:.0f}%): retained {len(df_after)} samples "
+                    f"({retained:.2f}% of total)"
+                )
+
+                df = df_after
 
             # -----------------------
             # Regression + Plotting
@@ -121,16 +127,24 @@ def plot_slope_vs_intercept(
 
             metric_df = pd.DataFrame(metric_dict)
 
-            output_path = f"{dataset_name}_{target_metric}_{mn}_slope_vs_intercept_compare.png"
-
             sns.set(style="whitegrid")
 
             sns.scatterplot(data=metric_dict, x="Slope", y="Intercept", hue="Model", alpha=0.3)
+            
 
-            plt.title(f"{target_metric.capitalize()}") # vs {m} (HDR {hdr_coverage*100:.0f}%)")
+            if lexical_filtering == True:
+                output_path = f"{dataset_name}_{target_metric}_{mn}_slope_vs_intercept_compare_with_lexical_filtering.png"
+                plt.title(f"{target_metric.capitalize()} With Lexical Filtering (HDR {hdr_coverage*100:.0f}%)")
+
+            else:
+                output_path = f"{dataset_name}_{target_metric}_{mn}_slope_vs_intercept_compare_no_lexical_filtering.png"
+                plt.title(f"{target_metric.capitalize()} No Lexical Filtering") 
+
+
             plt.xlabel("Slope")
             plt.ylabel("Intercept")
             plt.tight_layout(rect=[0, 0, 1, 0.97])
+            
             plt.savefig(output_path, format="png", bbox_inches="tight")
 
             plt.close()
