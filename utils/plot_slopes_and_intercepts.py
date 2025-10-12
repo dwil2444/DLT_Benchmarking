@@ -1,0 +1,147 @@
+import json
+import re
+import math
+from collections import Counter
+from pathlib import Path
+from typing import List, Dict, Any, Union
+
+import numpy as np
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+from tqdm import tqdm
+from fire import Fire
+from spacy.lang.en.stop_words import STOP_WORDS
+from scipy.stats import linregress, gaussian_kde
+from tabulate import tabulate
+
+from utils.logger import CustomLogger
+from dlt.complexity import compute_dlt_complexity_normalized
+from complexity_metrics.tunit_length import compute_mean_tunit_length
+from complexity_metrics.dependency_length import compute_mean_dependency_length
+from complexity_metrics.num_sub_clauses import count_subordinate_clauses
+from utils.complexity_tradeoff import load_records, tokenize_words, compute_all_metrics, compute_lexical_complexity, get_hdr_mask
+
+logger = CustomLogger(__name__)
+
+def plot_slope_vs_intercept(
+    input_path: str,
+    datasets: list,
+    models: list = ["gemma", "meta-llama", "mistralai", "Qwen"],
+    target_metric: str = "entropy",
+    output_path: str = None,
+    #stats_path: str = None,
+    text_field: str = "question",
+    #hdr_coverage: float = 0.38,
+):
+    """Compare before vs after lexical HDR control for a chosen metric (entropy or surprisal)."""
+
+    for dataset_name in datasets:
+
+        slopes = []
+        intercepts = []
+
+        for model_name in models:
+
+            if target_metric not in {"entropy", "surprisal"}:
+                raise ValueError("target_metric must be 'entropy' or 'surprisal'")
+
+            # Default output filenames
+            if output_path is None:
+                output_path = f"{model_name}_{dataset_name}_{target_metric}_slope_vs_intercept_compare.png"
+            # if stats_path is None:
+            #     stats_path = f"{model_name}_{dataset_name}_{target_metric}_slope_vs_intercept_compare_stats.csv"
+
+            records = load_records(input_path)
+
+            # -----------------------
+            # Build corpus-level word frequency
+            # -----------------------
+            logger.info("Building corpus-level word frequency counts...")
+            all_tokens = []
+            for rec in records:
+                text = rec.get(text_field, "")
+                all_tokens.extend(tokenize_words(text.lower()))
+            freq_counter = Counter(all_tokens)
+            total_tokens = sum(freq_counter.values())
+            freq_dict = {word: count / total_tokens for word, count in freq_counter.items()}
+            logger.info(f"Computed frequencies for {len(freq_dict)} unique tokens.")
+
+            # -----------------------
+            # Compute syntactic + lexical metrics
+            # -----------------------
+            rows = []
+            for rec in tqdm(records, desc=f"Computing metrics for {target_metric}"):
+                text = rec.get(text_field, "")
+                syntactic = compute_all_metrics(text)
+                lexical = compute_lexical_complexity(text, freq_dict=freq_dict)
+                base = {
+                    "id": rec.get("id", None),
+                    target_metric: float(rec.get(target_metric, 0.0)),
+                }
+                base.update(syntactic)
+                base.update(lexical)
+                rows.append(base)
+
+            df = pd.DataFrame(rows)
+
+            # # -----------------------
+            # # HDR lexical filtering (now includes avg_log_freq)
+            # # -----------------------
+            # mask_ttr = get_hdr_mask(df["lex_ttr"], coverage=hdr_coverage)
+            # mask_len = get_hdr_mask(df["avg_word_len"], coverage=hdr_coverage)
+            # mask_density = get_hdr_mask(df["lex_density"], coverage=hdr_coverage)
+            # mask_freq = get_hdr_mask(df["avg_log_freq"], coverage=hdr_coverage)
+            # mask = mask_ttr & mask_len & mask_density
+    
+            # df_after = df[mask].reset_index(drop=True)
+            # retained = mask.mean() * 100
+            # logger.info(
+            #     f"Lexical HDR control applied ({hdr_coverage*100:.0f}%): retained {len(df_after)} samples "
+            #     f"({retained:.2f}% of total)"
+            # )
+
+            # -----------------------
+            # Regression + Plotting
+            # -----------------------
+            metric_names = [ #just want to focus on dlt for now
+                "dlt_core",
+                "dlt_full",
+            ]
+
+            for i, m in enumerate(metric_names):
+               
+                valid = df[[m, target_metric]].dropna()
+                if len(valid) > 2:
+                    slope, intercept, r_val, p_val, stderr = linregress(valid[m], valid[target_metric])
+                    slopes.append(slope)
+                    intercepts.append(intercept)
+
+        
+        sns.set(style="whitegrid")
+        n_metrics = len(metric_names)
+        n_rows = int(np.ceil(n_metrics / 3))
+        fig, axes = plt.subplots(n_rows, 3, figsize=(15, 4 * n_rows))
+        axes = axes.flatten()
+        ax = axes[i]
+
+        sns.scatterplot(data=df, x=m, y=target_metric, alpha=0.3, color="steelblue", ax=ax)
+
+        ax.set_title(f"{target_metric.capitalize()}) #vs {m} (HDR {hdr_coverage*100:.0f}%)")
+        ax.set_xlabel(m)
+        ax.set_ylabel(target_metric.capitalize())
+
+        # Remove unused axes
+        for j in range(len(metric_names), len(axes)):
+            fig.delaxes(axes[j])
+
+        handles, labels = ax.get_legend_handles_labels()
+        fig.legend(handles, labels, loc="upper center", ncol=4, frameon=False)
+        plt.tight_layout(rect=[0, 0, 1, 0.97])
+        plt.savefig(output_path, format="png", bbox_inches="tight", transparent=True)
+        logger.info(f"Saved comparison plot to {output_path}")
+
+
+
+if __name__ == "__main__":
+    Fire(plot_slope_vs_intercept)

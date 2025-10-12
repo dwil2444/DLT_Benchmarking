@@ -75,7 +75,7 @@ def compute_lexical_complexity(text: str, freq_dict: Dict[str, float] = None) ->
     # Average log frequency (lower = rarer words)
     if freq_dict:
         freqs = [freq_dict.get(t.lower(), 1e-8) for t in tokens]
-        avg_log_freq = np.mean([math.log10(f) for f in freqs])
+        avg_log_freq = np.mean([-math.log10(f) for f in freqs])
     else:
         avg_log_freq = 0.0
 

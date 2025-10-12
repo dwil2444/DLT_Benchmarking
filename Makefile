@@ -186,6 +186,12 @@ surprisal_complexity_tradeoff:
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.pdf" > $(LOG_DIR)/usct.log 2> $(LOG_DIR)/usct.err
 
 
+slope_intercept_plots:
+	$(PYTHON) -m utils.plot_slopes_and_intercepts --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+	--target_metric "entropy" \
+	--datasets ["quoref"] \ > $(LOG_DIR)/slint.log 2> $(LOG_DIR)/slint.err
+
+
 
 analysis_pipeline: entropy_complexity_tradeoff surprisal_complexity_tradeoff stratified_entropy stratified_surprisal
 #nalysis_pipeline: stratified_entropy
