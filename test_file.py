@@ -31,3 +31,13 @@
 # predicted_token = tokenizer.decode(predicted_token_id)
 
 # print(f"The predicted token is: {predicted_token}")
+
+# from collections import defaultdict
+
+# d = defaultdict(list)
+# d["example"].append("appended text!")
+# print(d)
+# print(type(d))
+# d = dict(d)
+# print(d)
+# print(type(d))

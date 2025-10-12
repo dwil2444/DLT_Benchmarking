@@ -31,14 +31,10 @@ def plot_slope_vs_intercept(
     target_metric: str = "entropy",
     model_names: list = ["gemma", "meta-llama", "mistralai", "Qwen"],
     output_path: str = None,
-    #stats_path: str = None,
     text_field: str = "question",
     lexical_filtering: bool=False,
     hdr_coverage: float = 0.38,
 ):
-    """Compare before vs after lexical HDR control for a chosen metric (entropy or surprisal)."""
-
-    #TODO implement lexical filtering
 
     if target_metric not in {"entropy", "surprisal"}:
         raise ValueError("target_metric must be 'entropy' or 'surprisal'")
@@ -128,11 +124,9 @@ def plot_slope_vs_intercept(
             metric_df = pd.DataFrame(metric_dict)
 
             sns.set(style="whitegrid")
-
-            sns.scatterplot(data=metric_dict, x="Slope", y="Intercept", hue="Model", alpha=0.3)
+            sns.scatterplot(data=metric_df, x="Slope", y="Intercept", hue="Model")
             
-
-            if lexical_filtering == True:
+            if lexical_filtering:
                 output_path = f"{dataset_name}_{target_metric}_{mn}_slope_vs_intercept_compare_with_lexical_filtering.png"
                 plt.title(f"{target_metric.capitalize()} With Lexical Filtering (HDR {hdr_coverage*100:.0f}%)")
 
@@ -144,9 +138,7 @@ def plot_slope_vs_intercept(
             plt.xlabel("Slope")
             plt.ylabel("Intercept")
             plt.tight_layout(rect=[0, 0, 1, 0.97])
-            
             plt.savefig(output_path, format="png", bbox_inches="tight")
-
             plt.close()
 
             logger.info(f"Saved comparison plot to {output_path}")

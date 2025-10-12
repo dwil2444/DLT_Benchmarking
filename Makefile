@@ -190,7 +190,7 @@ slope_intercept_plots:
 	$(PYTHON) -m utils.plot_slopes_and_intercepts --output_dir $(OUTPUT_DIR) \
 	--datasets ["quoref"] \
 	--target_metric "entropy" > $(LOG_DIR)/slint.log 2> $(LOG_DIR)/slint.err \
-	--lexical_filtering True
+	--lexical_filtering False
 
 
 
