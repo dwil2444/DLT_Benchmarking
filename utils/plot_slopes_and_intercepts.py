@@ -14,6 +14,7 @@ from fire import Fire
 from spacy.lang.en.stop_words import STOP_WORDS
 from scipy.stats import linregress, gaussian_kde
 from tabulate import tabulate
+from collections import defaultdict
 
 from utils.logger import CustomLogger
 from dlt.complexity import compute_dlt_complexity_normalized
@@ -25,10 +26,10 @@ from utils.complexity_tradeoff import load_records, tokenize_words, compute_all_
 logger = CustomLogger(__name__)
 
 def plot_slope_vs_intercept(
-    input_path: str,
     datasets: list,
-    models: list = ["gemma", "meta-llama", "mistralai", "Qwen"],
+    output_dir : str,
     target_metric: str = "entropy",
+    model_names: list = ["gemma", "meta-llama", "mistralai", "Qwen"],
     output_path: str = None,
     #stats_path: str = None,
     text_field: str = "question",
@@ -36,21 +37,20 @@ def plot_slope_vs_intercept(
 ):
     """Compare before vs after lexical HDR control for a chosen metric (entropy or surprisal)."""
 
+    if target_metric not in {"entropy", "surprisal"}:
+        raise ValueError("target_metric must be 'entropy' or 'surprisal'")
+
     for dataset_name in datasets:
 
-        slopes = []
-        intercepts = []
+        metric_names = ["dlt_core", "dlt_full"]
+        slope_intercept_dict = {}
 
-        for model_name in models:
+        for mn in metric_names:
+            slope_intercept_dict[mn] = defaultdict(list)
 
-            if target_metric not in {"entropy", "surprisal"}:
-                raise ValueError("target_metric must be 'entropy' or 'surprisal'")
+        for model_name in model_names:
 
-            # Default output filenames
-            if output_path is None:
-                output_path = f"{model_name}_{dataset_name}_{target_metric}_slope_vs_intercept_compare.png"
-            # if stats_path is None:
-            #     stats_path = f"{model_name}_{dataset_name}_{target_metric}_slope_vs_intercept_compare_stats.csv"
+            input_path = output_dir + "/" + model_name + "_" + dataset_name + "_answers.json"
 
             records = load_records(input_path)
 
@@ -104,42 +104,38 @@ def plot_slope_vs_intercept(
             # -----------------------
             # Regression + Plotting
             # -----------------------
-            metric_names = [ #just want to focus on dlt for now
-                "dlt_core",
-                "dlt_full",
-            ]
 
             for i, m in enumerate(metric_names):
                
                 valid = df[[m, target_metric]].dropna()
                 if len(valid) > 2:
                     slope, intercept, r_val, p_val, stderr = linregress(valid[m], valid[target_metric])
-                    slopes.append(slope)
-                    intercepts.append(intercept)
+                    slope_intercept_dict[m]["Slope"].append(slope)
+                    slope_intercept_dict[m]["Intercept"].append(intercept)
+                    slope_intercept_dict[m]["Model"].append(model_name)
 
         
-        sns.set(style="whitegrid")
-        n_metrics = len(metric_names)
-        n_rows = int(np.ceil(n_metrics / 3))
-        fig, axes = plt.subplots(n_rows, 3, figsize=(15, 4 * n_rows))
-        axes = axes.flatten()
-        ax = axes[i]
+        for mn in metric_names:
 
-        sns.scatterplot(data=df, x=m, y=target_metric, alpha=0.3, color="steelblue", ax=ax)
+            metric_dict = dict(slope_intercept_dict[mn])
 
-        ax.set_title(f"{target_metric.capitalize()}) #vs {m} (HDR {hdr_coverage*100:.0f}%)")
-        ax.set_xlabel(m)
-        ax.set_ylabel(target_metric.capitalize())
+            metric_df = pd.DataFrame(metric_dict)
 
-        # Remove unused axes
-        for j in range(len(metric_names), len(axes)):
-            fig.delaxes(axes[j])
+            output_path = f"{dataset_name}_{target_metric}_{mn}_slope_vs_intercept_compare.png"
 
-        handles, labels = ax.get_legend_handles_labels()
-        fig.legend(handles, labels, loc="upper center", ncol=4, frameon=False)
-        plt.tight_layout(rect=[0, 0, 1, 0.97])
-        plt.savefig(output_path, format="png", bbox_inches="tight", transparent=True)
-        logger.info(f"Saved comparison plot to {output_path}")
+            sns.set(style="whitegrid")
+
+            sns.scatterplot(data=metric_dict, x="Slope", y="Intercept", hue="Model", alpha=0.3)
+
+            plt.title(f"{target_metric.capitalize()}") # vs {m} (HDR {hdr_coverage*100:.0f}%)")
+            plt.xlabel("Slope")
+            plt.ylabel("Intercept")
+            plt.tight_layout(rect=[0, 0, 1, 0.97])
+            plt.savefig(output_path, format="png", bbox_inches="tight")
+
+            plt.close()
+
+            logger.info(f"Saved comparison plot to {output_path}")
 
 
 

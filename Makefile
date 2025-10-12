@@ -187,9 +187,9 @@ surprisal_complexity_tradeoff:
 
 
 slope_intercept_plots:
-	$(PYTHON) -m utils.plot_slopes_and_intercepts --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
-	--target_metric "entropy" \
-	--datasets ["quoref"] \ > $(LOG_DIR)/slint.log 2> $(LOG_DIR)/slint.err
+	$(PYTHON) -m utils.plot_slopes_and_intercepts --output_dir $(OUTPUT_DIR) \
+	--datasets ["quoref"] \
+	--target_metric "entropy" > $(LOG_DIR)/slint.log 2> $(LOG_DIR)/slint.err 
 
 
 
