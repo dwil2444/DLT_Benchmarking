@@ -25,10 +25,6 @@ class BasePrompter(ABC):
         pass
 
     @abstractmethod
-    def compute_entropy(self, example) -> float:
-        pass
-
-    @abstractmethod
     def compute_generation_entropy(self, example) -> float:
         pass
 

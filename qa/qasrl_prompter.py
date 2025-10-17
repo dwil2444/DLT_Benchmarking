@@ -1,6 +1,7 @@
 # qasrl/prompter.py
 from qa.promptbuilder import ChatPromptBuilder
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
+import math
 import re
 import torch
 import torch.special
@@ -65,119 +66,26 @@ class QASRLPrompter(BasePrompter):
             builder.user(demo["input"]).assistant(demo["output"])
         return builder
 
-
     @torch.no_grad()
-    def compute_entropy(self, example) -> float:
-        """Compute the average token-level entropy for the model's output distribution."""
-        prompt_text = self.build_prompt(example)
-        input_data = self.tokenizer.apply_chat_template(
-            prompt_text,
-            add_generation_prompt=True,
-            return_tensors="pt",
-            return_dict=True
-        ).to(self.model.device)
-
-        input_ids = input_data["input_ids"]
-        attention_mask = input_data["attention_mask"]
-
-        outputs = self.model(input_ids=input_ids, attention_mask=attention_mask)
-        logits = outputs.logits
-        probs = F.softmax(logits, dim=-1)
-        entropies = torch.sum(torch.special.entr(probs), dim=-1)
-
-        mask = attention_mask.bool()
-        mean_entropy = (entropies * mask).sum() / mask.sum()
-        return mean_entropy.item()
-
-
-    @torch.no_grad()
-    def compute_answer_surprisal(self, example) -> float:
+    def compute_generation_entropy(
+            self, example,
+            max_new_tokens: int = 128,
+            num_beams: int = 1,
+            use_peak: bool = True
+    ) -> float:
         """
-        Compute mean token-level surprisal of the gold answer
-        given the context + question prompt.
+        Compute entropy over the model's generated tokens.
 
-        Surprisal = - log p(gold_token | prompt + previous gold tokens)
+        Args:
+            example: QA example with fields (instruction, context, question).
+            max_new_tokens (int): max new tokens to generate.
+            num_beams (int): beam width (1 = greedy decoding).
+            use_peak (bool): if True, return peak entropy; else return mean.
+
+        Returns:
+            float: peak or mean entropy (bits) across generated tokens.
         """
-        # 1. Build prompt
-        prompt_text = self.build_prompt(example)
-
-        # 2. Tokenize prompt and gold answer separately
-        prompt_ids = self.tokenizer.apply_chat_template(
-            prompt_text,
-            add_generation_prompt=True,
-            return_tensors="pt",
-            return_dict=True
-        )["input_ids"].to(self.model.device)
-
-        answer_ids = self.tokenizer(
-            example.gold_answers[0],  # assume first gold span
-            return_tensors="pt",
-            add_special_tokens=False
-        )["input_ids"].to(self.model.device)
-
-        # 3. Concatenate [prompt + gold_answer]
-        input_ids = torch.cat([prompt_ids, answer_ids], dim=1)
-        attention_mask = torch.ones_like(input_ids)
-
-        # 4. Forward pass
-        outputs = self.model(input_ids=input_ids, attention_mask=attention_mask)
-        logits = outputs.logits  # [1, seq_len, vocab]
-
-        # 5. Slice logits so we only score gold answer tokens
-        shift_logits = logits[:, :-1, :]
-        shift_labels = input_ids[:, 1:]
-
-        # Log probs for all tokens
-        log_probs = F.log_softmax(shift_logits, dim=-1)
-
-        # Indices corresponding to gold answer tokens
-        answer_start = prompt_ids.shape[1]
-        answer_end = input_ids.shape[1]
-        answer_labels = shift_labels[:, answer_start:answer_end]
-
-        # Gather log probs for gold answer tokens
-        token_log_probs = log_probs[:, answer_start - 1:answer_end - 1, :]
-        gold_log_probs = token_log_probs.gather(-1, answer_labels.unsqueeze(-1)).squeeze(-1)
-
-        # Surprisal = - log p
-        surprisals = -gold_log_probs
-        mean_surprisal = surprisals.mean().item()
-
-        return mean_surprisal
-
-
-    def compute_surprisal(self, example) -> float:
-        """Compute mean token-level surprisal (negative log probability of observed tokens)."""
-        prompt_text = self.build_prompt(example)
-        input_data = self.tokenizer.apply_chat_template(
-            prompt_text,
-            add_generation_prompt=True,
-            return_tensors="pt",
-            return_dict=True
-        ).to(self.model.device)
-        input_ids = input_data["input_ids"]  # [1, seq_len]
-        attention_mask = input_data["attention_mask"]
-        outputs = self.model(input_ids=input_ids, attention_mask=attention_mask)
-        logits = outputs.logits  # [1, seq_len, vocab_size]
-        # Shift so that for each position t, we look at p(x_t | x_<t)
-        shift_logits = logits[:, :-1, :]
-        shift_labels = input_ids[:, 1:]
-        log_probs = F.log_softmax(shift_logits, dim=-1)  # log p distribution
-        # Gather log p of the actual tokens
-        token_log_probs = log_probs.gather(-1, shift_labels.unsqueeze(-1)).squeeze(-1)
-        # Surprisal = - log p
-        surprisals = -token_log_probs
-        # Mask out padding
-        mask = attention_mask[:, 1:].bool()
-        mean_surprisal = (surprisals * mask).sum() / mask.sum()
-        return mean_surprisal.detach().item()
-
-
-    @torch.no_grad()
-    def compute_generation_entropy(self, example,
-                                   max_new_tokens: int = 128,
-                                   num_beams: int = 1) -> float:
-        """Compute the average token-level entropy over the model's generated answer sequence."""
+        # Build prompt and tokenize
         prompt_text = self.build_prompt(example)
         input_data = self.tokenizer.apply_chat_template(
             prompt_text,
@@ -186,6 +94,7 @@ class QASRLPrompter(BasePrompter):
             return_dict=True
         ).to(self.model.device)
 
+        # Generate with output scores
         outputs = self.model.generate(
             **input_data,
             max_new_tokens=max_new_tokens,
@@ -197,13 +106,86 @@ class QASRLPrompter(BasePrompter):
             output_scores=True
         )
 
+        # Get generated token IDs (excluding prompt)
+        gen_ids = outputs.sequences[:, input_data["input_ids"].shape[1]:][0]
+
         step_entropies = []
-        for step_logits in outputs.scores:
+        for step_logits, token_id in zip(outputs.scores, gen_ids):
+            # Skip if EOS or pad
+            if token_id in [self.tokenizer.eos_token_id, self.tokenizer.pad_token_id]:
+                continue
+            # print probs values
             probs = F.softmax(step_logits, dim=-1)
-            ent = torch.sum(torch.special.entr(probs), dim=-1)
+            ent = torch.sum(torch.special.entr(probs), dim=-1) / math.log(2)  # [batch]
             step_entropies.append(ent.item())
 
-        return float(torch.tensor(step_entropies).mean().item())
+        if not step_entropies:
+            return 0.0
+
+        if use_peak:
+            return max(step_entropies)
+        else:
+            return sum(step_entropies) / len(step_entropies)
+
+    @torch.no_grad()
+    def compute_surprisal(
+            self, example,
+            max_new_tokens: int = 128,
+            num_beams: int = 1
+    ) -> float:
+        """
+        Compute peak surprisal across generated tokens.
+
+        Args:
+            example: QA example with fields (instruction, context, question).
+            max_new_tokens (int): max new tokens to generate.
+            num_beams (int): beam width (1 = greedy decoding).
+
+        Returns:
+            float: peak surprisal (bits) across generated tokens.
+        """
+        # Build prompt and tokenize
+        prompt_text = self.build_prompt(example)
+        input_data = self.tokenizer.apply_chat_template(
+            prompt_text,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True
+        ).to(self.model.device)
+
+        # Generate with output scores
+        outputs = self.model.generate(
+            **input_data,
+            max_new_tokens=max_new_tokens,
+            pad_token_id=self.tokenizer.eos_token_id,
+            eos_token_id=[self.tokenizer.eos_token_id],
+            num_beams=num_beams,
+            do_sample=False,
+            return_dict_in_generate=True,
+            output_scores=True
+        )
+
+        # Generated token IDs (excluding prompt)
+        gen_ids = outputs.sequences[:, input_data["input_ids"].shape[1]:][0]
+
+        step_surprisals = []
+        for step_logits, token_id in zip(outputs.scores, gen_ids):
+            # Skip EOS/pad
+            if token_id in [self.tokenizer.eos_token_id, self.tokenizer.pad_token_id]:
+                continue
+
+            # Take probability of the chosen token
+            probs = F.softmax(step_logits, dim=-1)[0]  # first beam
+            token_prob = probs[token_id].item()
+
+            # Surprisal = -log2(p)
+            surprisal = -math.log2(token_prob + 1e-12)  # avoid log(0)
+            step_surprisals.append(surprisal)
+
+        if not step_surprisals:
+            return 0.0
+
+        return max(step_surprisals)
 
     @torch.no_grad()
     def run(self, example, max_new_tokens=128, temperature=None) -> str:
