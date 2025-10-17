@@ -14,12 +14,13 @@ def answer_questions(input_json: str,
                           max_new_tokens: int = 1024,
                           temperature: float = None,
                           model_name: str = "meta-llama/Meta-Llama-3-8B-Instruct",
+                          is_large_model: bool = False,
                           **kwargs):
 
     with open(input_json, 'r') as f:
         questions = json.load(f)
     prompter = get_prompter(input_json=input_json,
-                            model_name=model_name)
+                            model_name=model_name, is_large_model=is_large_model)
     results = []
     logger.info("="*100)
     for item in tqdm(questions):

@@ -16,16 +16,29 @@ logger = CustomLogger(__name__).logger
 
 
 class QuorefPrompter(BasePrompter):
-    def __init__(self, model_name: str, kshot: int = 0):
+    def __init__(self, model_name: str, kshot: int = 0, is_large_model: bool = False):
         super().__init__(model_name, kshot)
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
         self.tokenizer.pad_token = self.tokenizer.eos_token
+
+        if is_large_model:
+            quant_config = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_use_double_quant=True,
+                bnb_4bit_quant_type="nf4",  # best tradeoff
+                bnb_4bit_compute_dtype="float16"
+            )
+
+        else:
+            quant_config = BitsAndBytesConfig(load_in_8bit=True)
+
         self.model = AutoModelForCausalLM.from_pretrained(
             model_name,
             torch_dtype=torch.float16,
             device_map="auto",
-            quantization_config=BitsAndBytesConfig(load_in_8bit=True)
+            quantization_config=quant_config
         )
+
         self.model.eval()
         self.device = GetDevice()
         self.kshot = kshot

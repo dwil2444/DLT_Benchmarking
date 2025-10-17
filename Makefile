@@ -87,6 +87,7 @@ quoref_qa: #quoref_preprocessing
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
 		--model_name "$(MODEL)" \
+		--is_large_model False \
 		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
 quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
@@ -141,6 +142,7 @@ srl_qa: srl_preprocessing
 	@echo "Running SRL QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/qasrl/eval.json" \
 		--model_name "$(MODEL)" \
+		--is_large_model False \
 		--output_json "$(OUTPUT_DIR)/qasrl_answers.json" > $(LOG_DIR)/qsl.log 2> $(LOG_DIR)/qsl.err
 
 
@@ -191,6 +193,11 @@ slope_intercept_plots:
 	--datasets ["squad"] \
 	--target_metric "surprisal" > $(LOG_DIR)/slint.log 2> $(LOG_DIR)/slint.err \
 	--lexical_filtering True
+
+
+score_quoref:
+	$(PYTHON) -m utils.score_quoref_qa --json_path "outputs/Qwen_quoref_answers.json" \
+	--model_name Qwen
 
 
 
