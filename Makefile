@@ -7,8 +7,8 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := gemma#$(firstword $(subst /, ,$(MODEL)))
+MODEL ?= Qwen/Qwen2.5-32B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
+MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= quoref
 
 
@@ -87,8 +87,8 @@ quoref_qa: #quoref_preprocessing
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
 		--model_name "$(MODEL)" \
-		--is_large_model False \
-		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
+		--is_large_model True \
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)32B_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
 quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
@@ -142,7 +142,7 @@ srl_qa: srl_preprocessing
 	@echo "Running SRL QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/qasrl/eval.json" \
 		--model_name "$(MODEL)" \
-		--is_large_model False \
+		--is_large_model True \
 		--output_json "$(OUTPUT_DIR)/qasrl_answers.json" > $(LOG_DIR)/qsl.log 2> $(LOG_DIR)/qsl.err
 
 
