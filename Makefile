@@ -90,6 +90,14 @@ quoref_qa: #quoref_preprocessing
 		--is_large_model True \
 		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)32B_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
+squad_qa: 
+	@echo "Running QA with model: $(MODEL_ID)"
+	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/squad/eval.json" \
+		--model_name "$(MODEL)" \
+		--is_large_model True \
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_32B_squad_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
+
+
 quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
 	$(PYTHON) -m evaluations.qa_bin_eval_fixed --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
