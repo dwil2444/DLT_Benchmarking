@@ -7,7 +7,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= Qwen/Qwen2.5-32B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
+MODEL ?= google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= quoref
 
@@ -87,16 +87,7 @@ quoref_qa: #quoref_preprocessing
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
 		--model_name "$(MODEL)" \
-		--is_large_model True \
-		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)32B_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
-
-squad_qa: 
-	@echo "Running QA with model: $(MODEL_ID)"
-	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/squad/eval.json" \
-		--model_name "$(MODEL)" \
-		--is_large_model True \
-		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_32B_squad_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
-
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
 quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
@@ -150,7 +141,6 @@ srl_qa: srl_preprocessing
 	@echo "Running SRL QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/qasrl/eval.json" \
 		--model_name "$(MODEL)" \
-		--is_large_model True \
 		--output_json "$(OUTPUT_DIR)/qasrl_answers.json" > $(LOG_DIR)/qsl.log 2> $(LOG_DIR)/qsl.err
 
 
@@ -203,13 +193,26 @@ slope_intercept_plots:
 	--lexical_filtering True
 
 
-score_quoref:
-	$(PYTHON) -m utils.score_quoref_qa --json_path "outputs/Qwen_quoref_answers.json" \
-	--model_name Qwen
+rvsuanalysis:
+	$(PYTHON) -m evaluations.rvu_accuracy --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+		--n_bins 4 \
+		--n_reps 100 \
+		--hdr_coverage 0.38 \
+		--control_for_lexical False \
+		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/era.log 2> $(LOG_DIR)/era.err
+
+	$(PYTHON) -m evaluations.rvu_acc_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs_f1.csv" \
+		--value_field "f1" \
+		--plot_filename "$(MODEL_ID)_$(DATASET_NAME)_f1_rvsu.pdf" \
+		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erapf.log 2> $(LOG_DIR)/erapf.err
+
+	$(PYTHON) -m evaluations.rvu_acc_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs_exact_match.csv" \
+		--value_field "exact_match" \
+		--plot_filename "$(MODEL_ID)_$(DATASET_NAME)_em_rvsu.pdf" \
+		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erapm.log 2> $(LOG_DIR)/erapm.err
 
 
-
-analysis_pipeline: entropy_complexity_tradeoff surprisal_complexity_tradeoff stratified_entropy stratified_surprisal
+analysis_pipeline: surprisal_complexity_tradeoff entropy_complexity_tradeoff
 #nalysis_pipeline: stratified_entropy
 # should we combine context
 default: all
