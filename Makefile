@@ -7,7 +7,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= Qwen/Qwen2.5-32B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
+MODEL ?= Qwen/Qwen2.5-32B-Instruct#meta-llama/Meta-Llama-3-70B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= quoref
 
@@ -83,19 +83,19 @@ srl_preprocessing: init_dirs
 		--split "validation" > $(LOG_DIR)/dpqs.log 2> $(LOG_DIR)/dpqs.err
 
 
-quoref_qa: #quoref_preprocessing
+quoref_qa: 
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
 		--model_name "$(MODEL)" \
 		--is_large_model True \
-		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)32B_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)70B_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
 squad_qa: 
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/squad/eval.json" \
 		--model_name "$(MODEL)" \
 		--is_large_model True \
-		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_32B_squad_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_squad_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
 
 quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
@@ -146,12 +146,12 @@ quoref_bin_entropy:
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
 
 
-srl_qa: srl_preprocessing
+srl_qa: #srl_preprocessing
 	@echo "Running SRL QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/qasrl/eval.json" \
 		--model_name "$(MODEL)" \
 		--is_large_model True \
-		--output_json "$(OUTPUT_DIR)/qasrl_answers.json" > $(LOG_DIR)/qsl.log 2> $(LOG_DIR)/qsl.err
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)32B_qasrl_answers.json" > $(LOG_DIR)/qsl.log 2> $(LOG_DIR)/qsl.err
 
 
 srl_bin_eval: srl_qa
