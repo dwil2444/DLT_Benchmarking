@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from typing import List, Dict, Any, Union
 import re
+import string
 
 import numpy as np
 import pandas as pd
@@ -18,6 +19,7 @@ from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
+from complexity_metrics.tokenizer_length import compute_tokenizer_length
 
 logger = CustomLogger(__name__)
 
@@ -38,15 +40,24 @@ def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
         logger.error(f"{key} failed on: {text[:80]}... ({e})")
         return default
 
-def compute_all_metrics(text: str) -> dict:
-    return {
+def compute_all_metrics(text: str, model_name: str = None) -> dict:
+    """Compute syntactic complexity metrics (tokenizer-aware length optional)."""
+    metrics = {
         "dlt_core": safe_compute(compute_dlt_core, text, "DLT-Core"),
         "dlt_full": safe_compute(compute_dlt_full, text, "DLT-Full"),
         "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
         "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
-        "length": safe_compute(lambda t: len(t.split()), text, "Length"),
     }
+
+    if model_name:
+        metrics["length"] = safe_compute(
+            lambda t: compute_tokenizer_length(t, model_name), text, "Tokenized Length"
+        )
+    else:
+        metrics["length"] = safe_compute(lambda t: len(t.split()), text, "Whitespace Length")
+
+    return metrics
 
 # -----------------------
 # Lexical metrics
@@ -95,22 +106,15 @@ def load_records(path: Union[str, Path]) -> List[Dict[str, Any]]:
     return data
 
 # -----------------------
-# Per-example F1/EM computation (manual)
+# Per-example F1/EM computation
 # -----------------------
-
-import string
 
 def normalize_text(s: str) -> str:
     """Lower text and remove punctuation, articles, and extra whitespace."""
-    def remove_articles(text):
-        return re.sub(r"\b(a|an|the)\b", " ", text)
-    def white_space_fix(text):
-        return " ".join(text.split())
-    def remove_punc(text):
-        return "".join(ch for ch in text if ch not in set(string.punctuation))
-    def lower(text):
-        return text.lower()
-
+    def remove_articles(text): return re.sub(r"\b(a|an|the)\b", " ", text)
+    def white_space_fix(text): return " ".join(text.split())
+    def remove_punc(text): return "".join(ch for ch in text if ch not in set(string.punctuation))
+    def lower(text): return text.lower()
     return white_space_fix(remove_articles(remove_punc(lower(s))))
 
 def f1_score(prediction: str, ground_truth: str) -> float:
@@ -152,7 +156,8 @@ def r_vs_u_analysis(
     n_reps: int = 100,
     hdr_coverage: float = 0.38,
     control_for_lexical: bool = True,
-    output_dir: str = "rvsu_out"
+    output_dir: str = "rvsu_out",
+    model_name: str = None,
 ):
     os.makedirs(output_dir, exist_ok=True)
     records = load_records(input_path)
@@ -161,7 +166,7 @@ def r_vs_u_analysis(
     rows = []
     for rec in tqdm(records, desc="Computing syntactic + lexical metrics"):
         text = rec.get("question", "")
-        syntactic = compute_all_metrics(text)
+        syntactic = compute_all_metrics(text, model_name=model_name)
         lexical = compute_lexical_complexity(text)
         base = {"id": rec.get("id")}
         base.update(rec)
@@ -245,7 +250,8 @@ def main(
     n_reps: int = 100,
     hdr_coverage: float = 0.38,
     control_for_lexical: bool = True,
-    output_dir: str = "rvsu_out"
+    output_dir: str = "rvsu_out",
+    model_name: str = None,
 ):
     return r_vs_u_analysis(
         input_path=input_path,
@@ -253,7 +259,8 @@ def main(
         n_reps=n_reps,
         hdr_coverage=hdr_coverage,
         control_for_lexical=control_for_lexical,
-        output_dir=output_dir
+        output_dir=output_dir,
+        model_name=model_name,
     )
 
 if __name__ == "__main__":

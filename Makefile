@@ -165,6 +165,7 @@ complexity_skew:
 	@echo "Distribution Skew Analysis for $(DATASET_NAME)"
 	$(PYTHON) -m utils.complexity_distributions --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
+		--model_name "$(MODEL_ID)" \
 		--plot_filename "$(DATASET_NAME)_complexity_distributions.pdf" \
 		--stats_filename "$(DATASET_NAME)_complexity_stats.csv" > $(LOG_DIR)/ucd.log 2> $(LOG_DIR)/ucd.err
 
@@ -174,6 +175,7 @@ entropy_complexity_tradeoff:
 		--stats_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity.csv" \
 		--target_metric "entropy" \
 		--hdr_coverage 0.38 \
+		--model_name "$(MODEL_ID)" \
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity.pdf" > $(LOG_DIR)/uect.log 2> $(LOG_DIR)/uect.err
 
 
@@ -182,7 +184,8 @@ surprisal_complexity_tradeoff:
 	$(PYTHON) -m utils.complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
 		--stats_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.csv" \
 		--target_metric "surprisal" \
-		--hdr_coverage 0.38 \
+		--hdr_coverage 0.90 \
+		--model_name "$(MODEL_ID)" \
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.pdf" > $(LOG_DIR)/usct.log 2> $(LOG_DIR)/usct.err
 
 
@@ -199,6 +202,7 @@ rvsuanalysis:
 		--n_reps 100 \
 		--hdr_coverage 0.38 \
 		--control_for_lexical False \
+		--model_name "$(MODEL_ID)" \
 		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/era.log 2> $(LOG_DIR)/era.err
 
 	$(PYTHON) -m evaluations.rvu_acc_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs_f1.csv" \
@@ -212,7 +216,7 @@ rvsuanalysis:
 		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erapm.log 2> $(LOG_DIR)/erapm.err
 
 
-analysis_pipeline: surprisal_complexity_tradeoff entropy_complexity_tradeoff
+analysis_pipeline: surprisal_complexity_tradeoff
 #nalysis_pipeline: stratified_entropy
 # should we combine context
 default: all

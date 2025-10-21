@@ -16,6 +16,8 @@ from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
+from complexity_metrics.tokenizer_length import compute_tokenizer_length
+
 
 logger = CustomLogger(__name__)
 
@@ -37,15 +39,25 @@ def safe_compute(func, text: str, key: str, default: float = 0.0) -> float:
         logger.error(f"{key} failed on: {text[:80]}... ({e})")
         return default
 
-def compute_all_metrics(text: str) -> dict:
-    return {
+def compute_all_metrics(text: str, model_name: str = None) -> dict:
+    metrics = {
         "dlt_core": safe_compute(compute_dlt_core, text, "DLT-Core"),
         "dlt_full": safe_compute(compute_dlt_full, text, "DLT-Full"),
         "tunit_len": safe_compute(compute_mean_tunit_length, text, "T-unit length"),
         "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
-        "length": safe_compute(lambda t: len(t.split(" ")), text, "Length"),
     }
+
+    if model_name:
+        metrics["length"] = safe_compute(
+            lambda t: compute_tokenizer_length(t, model_name), text, "Tokenized Length"
+        )
+    else:
+        metrics["length"] = safe_compute(
+            lambda t: len(t.split()), text, "Whitespace Length"
+        )
+
+    return metrics
 
 
 # -----------------------
@@ -77,16 +89,15 @@ def plot_complexity_distributions(
     plot_filename: str = "complexity_distributions.pdf",
     stats_filename: str = "complexity_stats.csv",
     palette: str = "deep",
+    model_name: str = None,
 ):
     os.makedirs(output_dir, exist_ok=True)
     records = load_records(input_path)
 
     rows = []
     for rec in tqdm(records, desc="Computing complexity metrics"):
-        #text = rec.get(text_field, "")
-        # text = rec.get("context", "") + " "
-        text = rec.get("question", "")
-        metrics = compute_all_metrics(text)
+        text = rec.get(text_field, "")
+        metrics = compute_all_metrics(text, model_name=model_name)
         base = {"id": rec.get("id", None)}
         base.update(metrics)
         rows.append(base)
@@ -168,6 +179,7 @@ def main(
     plot_filename: str = "complexity_distributions.pdf",
     stats_filename: str = "complexity_stats.csv",
     palette: str = "deep",
+    model_name: str = None,
 ):
     return plot_complexity_distributions(
         input_path=input_path,
@@ -176,6 +188,7 @@ def main(
         plot_filename=plot_filename,
         stats_filename=stats_filename,
         palette=palette,
+        model_name=model_name,
     )
 
 
