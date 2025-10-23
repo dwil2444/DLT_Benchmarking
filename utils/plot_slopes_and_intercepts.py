@@ -29,7 +29,7 @@ def plot_slope_vs_intercept(
     datasets: list,
     output_dir : str,
     target_metric: str = "entropy",
-    model_names: list = ["gemma", "meta-llama", "mistralai", "Qwen"],
+    model_names: list = ["gemma", "meta-llama8B", "mistralai", "Qwen7B", "Qwen32B"],
     output_path: str = None,
     text_field: str = "question",
     lexical_filtering: bool=False,
