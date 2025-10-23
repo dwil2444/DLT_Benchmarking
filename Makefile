@@ -191,29 +191,37 @@ surprisal_complexity_tradeoff:
 
 slope_intercept_plots:
 	$(PYTHON) -m utils.plot_slopes_and_intercepts --output_dir $(OUTPUT_DIR) \
-	--datasets ["quoref"] \
+	--datasets ["squad"] \
 	--target_metric "surprisal" > $(LOG_DIR)/slint.log 2> $(LOG_DIR)/slint.err \
-	--lexical_filtering False
+	--lexical_filtering True
 
 
 rvsuanalysis:
 	$(PYTHON) -m evaluations.rvu_accuracy --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
-		--n_bins 4 \
 		--n_reps 100 \
+		--top_p 0.25 \
 		--hdr_coverage 0.38 \
-		--control_for_lexical False \
+		--control_for_lexical True \
 		--model_name "$(MODEL_ID)" \
 		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/era.log 2> $(LOG_DIR)/era.err
 
-	$(PYTHON) -m evaluations.rvu_acc_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs_f1.csv" \
-		--value_field "f1" \
+	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/hard_vs_random_summary.csv" \
+		--perf_metric "f1" \
 		--plot_filename "$(MODEL_ID)_$(DATASET_NAME)_f1_rvsu.pdf" \
 		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erapf.log 2> $(LOG_DIR)/erapf.err
 
-	$(PYTHON) -m evaluations.rvu_acc_plots --csv_path "$(OUTPUT_DIR)/rvsu_diffs_exact_match.csv" \
-		--value_field "exact_match" \
-		--plot_filename "$(MODEL_ID)_$(DATASET_NAME)_em_rvsu.pdf" \
-		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erapm.log 2> $(LOG_DIR)/erapm.err
+	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/hard_vs_random_summary.csv" \
+		--perf_metric "precision" \
+		--plot_filename "$(MODEL_ID)_$(DATASET_NAME)_precision_rvsu.pdf" \
+		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erap.log 2> $(LOG_DIR)/erap.err
+
+
+	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/hard_vs_random_summary.csv" \
+		--perf_metric "recall" \
+		--plot_filename "$(MODEL_ID)_$(DATASET_NAME)_recall_rvsu.pdf" \
+		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erar.log 2> $(LOG_DIR)/erar.err
+
+	mv "$(OUTPUT_DIR)/hard_vs_random_summary.csv" $(ROOT_DIR)/.dump_acc/$(MODEL_ID)/$(DATASET_NAME)_hard_vs_random_summary.csv
 
 
 analysis_pipeline: surprisal_complexity_tradeoff
