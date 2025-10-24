@@ -8,7 +8,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= meta-llama/Meta-Llama-3-70B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := Qwen32B#$(firstword $(subst /, ,$(MODEL)))
+MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= qasrl
 
 
@@ -223,6 +223,12 @@ rvsuanalysis:
 
 	mv "$(OUTPUT_DIR)/hard_vs_random_summary.csv" $(ROOT_DIR)/.dump_acc/$(MODEL_ID)/$(DATASET_NAME)_hard_vs_random_summary.csv
 
+
+dual_space_plots_before_vs_after:
+	python -m utils.combined_slope_v_intercept \
+	--dir_path results_squad/ \
+	--target_metric "surprisal" \
+  	--output_path squad_slope_shift_dlt.pdf
 
 analysis_pipeline: surprisal_complexity_tradeoff
 #nalysis_pipeline: stratified_entropy
