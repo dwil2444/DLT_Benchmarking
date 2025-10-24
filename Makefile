@@ -8,8 +8,8 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= meta-llama/Meta-Llama-3-70B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= qasrl
+MODEL_ID := Qwen32B#$(firstword $(subst /, ,$(MODEL)))
+DATASET_NAME ?= quoref
 
 
 # Include config depending on environment
@@ -182,11 +182,11 @@ entropy_complexity_tradeoff:
 surprisal_complexity_tradeoff:
 	@echo "Surprisal Tradeoff Analysis for $(MODEL_ID)"
 	$(PYTHON) -m utils.complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
-		--stats_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.csv" \
+		--stats_path "results_$(DATASET_NAME)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.csv" \
 		--target_metric "surprisal" \
-		--hdr_coverage 0.90 \
+		--hdr_coverage 0.38 \
 		--model_name "$(MODEL_ID)" \
-		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.pdf" > $(LOG_DIR)/usct.log 2> $(LOG_DIR)/usct.err
+		--output_path "results_$(DATASET_NAME)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.pdf" > $(LOG_DIR)/usct.log 2> $(LOG_DIR)/usct.err
 
 
 slope_intercept_plots:
@@ -225,10 +225,10 @@ rvsuanalysis:
 
 
 dual_space_plots_before_vs_after:
-	python -m utils.combined_slope_v_intercept \
-	--dir_path results_squad/ \
+	$(PYTHON) -m utils.combined_slope_v_intercept \
+	--dir_path results_quoref/ \
 	--target_metric "surprisal" \
-  	--output_path squad_slope_shift_dlt.pdf
+  	--output_path quoref_slope_shift_dlt.pdf
 
 analysis_pipeline: surprisal_complexity_tradeoff
 #nalysis_pipeline: stratified_entropy
