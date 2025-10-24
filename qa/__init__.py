@@ -4,6 +4,7 @@ from qa.quoref_prompter import QuorefPrompter
 from qa.qasrl_prompter import QASRLPrompter
 from qa.squad_prompter import SquadPrompter
 from qa.drop_prompter import DropPrompter
+from qa.sciqa_prompter import ScienceQAPrompter
 
 
 PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
@@ -11,6 +12,7 @@ PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
     "quoref": QuorefPrompter,
     "qasrl": QASRLPrompter,
     "squad": SquadPrompter,
+    "sciqa": ScienceQAPrompter,
 }
 
 
