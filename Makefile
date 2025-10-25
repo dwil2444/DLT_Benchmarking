@@ -9,7 +9,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 MODEL ?= meta-llama/Meta-Llama-3-70B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
 MODEL_ID := Qwen32B#$(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= squad
+DATASET_NAME ?= qasrl
 
 
 # Include config depending on environment
@@ -226,9 +226,9 @@ rvsuanalysis:
 
 dual_space_plots_before_vs_after:
 	$(PYTHON) -m utils.combined_slope_v_intercept \
-	--dir_path results_squad/ \
+	--dir_path results_qasrl/ \
 	--target_metric "surprisal" \
-  	--output_path squad_slope_shift_dlt.pdf
+  	--output_path qasrl_slope_shift_dlt.pdf
 
 analysis_pipeline: surprisal_complexity_tradeoff
 #nalysis_pipeline: stratified_entropy
