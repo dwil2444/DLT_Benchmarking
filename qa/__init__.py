@@ -5,11 +5,13 @@ from qa.qasrl_prompter import QASRLPrompter
 from qa.squad_prompter import SquadPrompter
 from qa.drop_prompter import DropPrompter
 from qa.sciqa_prompter import ScienceQAPrompter
+from qa.qamr_prompter import QAMRPrompter
 
 
 PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
     "drop": DropPrompter,
     "quoref": QuorefPrompter,
+    "qamr": QAMRPrompter,
     "qasrl": QASRLPrompter,
     "squad": SquadPrompter,
     "sciqa": ScienceQAPrompter,
