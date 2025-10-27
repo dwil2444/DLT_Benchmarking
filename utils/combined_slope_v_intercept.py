@@ -255,7 +255,9 @@ def plot_slope_shift_dlt(
     )
 
     out_path = Path(output_path)
-    fig.savefig(out_path, format="pdf", bbox_inches="tight", transparent=True)
+    fig.savefig(output_path, format="pdf", bbox_inches="tight", transparent=True)
+    fig.savefig(output_path.replace(".pdf", ".png"), format="png", bbox_inches="tight", transparent=False)
+    fig.savefig(output_path.replace(".pdf", ".svg"), format="svg", bbox_inches="tight", transparent=False)
     plt.close(fig)
     logger.info(f"Saved before→after arrow plot with split legend: {out_path}")
 
