@@ -6,6 +6,7 @@ from qa.squad_prompter import SquadPrompter
 from qa.drop_prompter import DropPrompter
 from qa.sciqa_prompter import ScienceQAPrompter
 from qa.qamr_prompter import QAMRPrompter
+from qa.hotpotqa_prompter import HotPotQAPrompter
 
 
 PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
@@ -15,6 +16,7 @@ PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
     "qasrl": QASRLPrompter,
     "squad": SquadPrompter,
     "sciqa": ScienceQAPrompter,
+    "hotpotqa": HotPotQAPrompter,
 }
 
 
