@@ -41,3 +41,7 @@
 # d = dict(d)
 # print(d)
 # print(type(d))
+
+
+import torch
+print("CUDA:", torch.cuda.is_available())

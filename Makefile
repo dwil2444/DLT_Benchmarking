@@ -8,7 +8,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= meta-llama/Meta-Llama-3-70B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := Qwen32B#$(firstword $(subst /, ,$(MODEL)))
+MODEL_ID := #$(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= qasrl
 
 
