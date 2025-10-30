@@ -9,7 +9,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 MODEL ?= meta-llama/Meta-Llama-3-70B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= drop
+DATASET_NAME ?= qasrl
 
 
 # Include config depending on environment
@@ -18,7 +18,7 @@ CONFIG ?= local
 -include config.$(CONFIG).mk
 
 
-init_dirs: clean
+init_dirs:
 	mkdir -p "$(OUTPUT_DIR)"
 	mkdir -p "$(LOG_DIR)"
 
@@ -82,6 +82,12 @@ srl_preprocessing: init_dirs
 	$(PYTHON) -m data.preprocessing.qasrl --outfname "$(ROOT_DIR)/data/qasrl/eval.json" \
 		--split "validation" > $(LOG_DIR)/dpqs.log 2> $(LOG_DIR)/dpqs.err
 
+
+dataset_qa: init_dirs
+	@echo "Running QA with model: $(MODEL_ID)"
+	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
+		--model_name "$(MODEL)" \
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" > $(LOG_DIR)/$(DATASET_NAME)_qrp.log 2> $(LOG_DIR)/$(DATASET_NAME)_qrp.err
 
 quoref_qa: 
 	@echo "Running QA with model: $(MODEL_ID)"
