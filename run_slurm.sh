@@ -10,7 +10,7 @@
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=256G
 #SBATCH --gres=gpu:4
-#SBATCH --mail-type=BEGIN,FAIL,END
+#SBATCH --mail-type=END
 #SBATCH --mail-user=czm5kz@virginia.edu
 #SBATCH -t 24:00:00
 
@@ -27,14 +27,6 @@ echo "CUDA DEVICES: $CUDA_VISIBLE_DEVICES"
 
 nvidia-smi
 
-# Threading and Hugging Face cache
-export OMP_NUM_THREADS=$(($(nproc) / 2))
-export HF_HOME="/p/saliencyoracle/.cache/huggingface"
-export HF_DATASETS_CACHE="$HF_HOME/datasets"
-export TRANSFORMERS_CACHE="$HF_HOME/hub"
-export HF_TOKEN_PATH="$HF_HOME/token"
-export HF_TOKEN=$(cat "$HF_TOKEN_PATH")
-
 # Load modules & Conda
 source /etc/profile.d/modules.sh
 source /sw/ubuntu2204/ebu082024/software/common/core/miniforge/24.7.1-py3.11/etc/profile.d/conda.sh
@@ -46,17 +38,13 @@ else
     exit 1
 fi
 
-WORK_DIR="DLT_Benchmarking/"
-cd ${WORK_DIR}
-
 which python
 python -V
 
 start=$(date +%s)
 
 # use Makefile
-#make quoref_qa
-python3 test_file.py
+make quoref_qa
 
 end=$(date +%s)
 secs=$((end-start))
