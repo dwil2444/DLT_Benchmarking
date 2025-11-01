@@ -12,7 +12,7 @@
 #SBATCH --gres=gpu:4
 #SBATCH --mail-type=END
 #SBATCH --mail-user=czm5kz@virginia.edu
-#SBATCH -t 24:00:00
+#SBATCH -t 72:00:00
 
 set -euo pipefail
 mkdir -p ./slurm_output
@@ -44,7 +44,7 @@ python -V
 start=$(date +%s)
 
 # use Makefile
-make quoref_qa
+make dataset_qa
 
 end=$(date +%s)
 secs=$((end-start))
