@@ -8,8 +8,8 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= meta-llama/Meta-Llama-3-70B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= qasrl
+MODEL_ID := Qwen7B#$(firstword $(subst /, ,$(MODEL)))
+DATASET_NAME ?= drop
 
 
 # Include config depending on environment
@@ -87,7 +87,7 @@ dataset_qa: init_dirs
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
 		--model_name "$(MODEL)" \
-		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)70B_$(DATASET_NAME)_answers.json" > $(LOG_DIR)/$(DATASET_NAME)_qrp.log 2> $(LOG_DIR)/$(DATASET_NAME)_qrp.err
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" > $(LOG_DIR)/$(DATASET_NAME)_qrp.log 2> $(LOG_DIR)/$(DATASET_NAME)_qrp.err
 
 quoref_qa: 
 	@echo "Running QA with model: $(MODEL_ID)"
@@ -232,9 +232,9 @@ rvsuanalysis:
 
 dual_space_plots_before_vs_after:
 	$(PYTHON) -m utils.combined_slope_v_intercept \
-	--dir_path results_qasrl/ \
+	--dir_path results_$(DATASET_NAME)/ \
 	--target_metric "surprisal" \
-  	--output_path qasrl_slope_shift_dlt.pdf
+  	--output_path $(DATASET_NAME)_slope_shift_dlt.pdf
 
 analysis_pipeline: surprisal_complexity_tradeoff
 #nalysis_pipeline: stratified_entropy
