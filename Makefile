@@ -9,7 +9,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 MODEL ?= meta-llama/Meta-Llama-3-70B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
 MODEL_ID := Qwen7B#$(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= drop
+DATASET_NAME ?= sciqa
 
 
 # Include config depending on environment
