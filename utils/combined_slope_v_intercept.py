@@ -87,6 +87,7 @@ def plot_slope_shift_dlt(
         f"Models: {', '.join(sorted(all_df['model'].unique()))}"
     )
 
+
     # -----------------------
     # Prepare before-after pairs
     # -----------------------
@@ -106,8 +107,8 @@ def plot_slope_shift_dlt(
 
     paired.columns = [
         "model", "metric",
-        "slope_before", "slope_after",
-        "intercept_before", "intercept_after"
+        "intercept_before", "intercept_after",
+        "slope_before", "slope_after"
     ]
 
     # -----------------------

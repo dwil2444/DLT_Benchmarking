@@ -37,7 +37,7 @@ def load_hf_dataset(dataset_name: str,
         ]
 
     elif "wiki" in ds_name:
-        dataset = load_dataset("chaojiang06/wiki_auto", "manual", split="test")
+        dataset = load_dataset("chaojiang06/wiki_auto", "manual", split="test", trust_remote_code=True)
         if limit:
             dataset = dataset.select(range(limit))
         normalized = [
