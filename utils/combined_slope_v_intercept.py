@@ -106,9 +106,8 @@ def plot_slope_shift_dlt(
         return
 
     paired.columns = [
-        "model", "metric",
-        "intercept_before", "intercept_after",
-        "slope_before", "slope_after"
+        f"{var}_{cond}" if cond else var
+        for var, cond in paired.columns
     ]
 
     # -----------------------
