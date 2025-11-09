@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= Qwen/Qwen2.5-32B-Instruct#meta-llama/Meta-Llama-3-70B-Instruct#google/gemma-7b-it#meta-llama/Meta-Llama-3-8B-Instruct
-MODEL_ID := Qwen32B#$(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= sciqa
+MODEL ?= meta-llama/Meta-Llama-3-8B-Instruct#Qwen/Qwen2.5-32B-Instruct#google/gemma-7b-it
+MODEL_ID := meta-llama8B#$(firstword $(subst /, ,$(MODEL)))
+DATASET_NAME ?= cola
 
 
 # Include config depending on environment
@@ -81,6 +81,11 @@ srl_preprocessing: init_dirs
 	@echo "Preprocessing biu-nlp/qa_srl2020"
 	$(PYTHON) -m data.preprocessing.qasrl --outfname "$(ROOT_DIR)/data/qasrl/eval.json" \
 		--split "validation" > $(LOG_DIR)/dpqs.log 2> $(LOG_DIR)/dpqs.err
+
+dataset_preprocessing: init_dirs
+	@echo "Preprocessing $(DATASET_NAME)"
+	$(PYTHON) -m data.preprocessing.$(DATASET_NAME) --outfname "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
+	--split "train" > $(LOG_DIR)/dpqs.log 2> $(LOG_DIR)/dpqs.err
 
 
 dataset_qa: init_dirs

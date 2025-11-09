@@ -1,0 +1,79 @@
+[
+  {
+    "id": "0",
+    "question": "Our friends won't buy this analysis, let alone the next one we propose.",
+    "gold_answer": "1",
+    "surprisal": 0.2739885302918157,
+    "model_response": "answer"
+  },
+  {
+    "id": "1",
+    "question": "One more pseudo generalization and I'm giving up.",
+    "gold_answer": "1",
+    "surprisal": 0.17013628684917634,
+    "model_response": "answer"
+  },
+  {
+    "id": "2",
+    "question": "One more pseudo generalization or I'm giving up.",
+    "gold_answer": "1",
+    "surprisal": 0.26683144364358025,
+    "model_response": "answer"
+  },
+  {
+    "id": "3",
+    "question": "The more we study verbs, the crazier they get.",
+    "gold_answer": "1",
+    "surprisal": 0.37742553177400745,
+    "model_response": "answer"
+  },
+  {
+    "id": "4",
+    "question": "Day by day the facts are getting murkier.",
+    "gold_answer": "1",
+    "surprisal": 0.24200812644199746,
+    "model_response": "answer"
+  },
+  {
+    "id": "5",
+    "question": "I'll fix you a drink.",
+    "gold_answer": "1",
+    "surprisal": 0.5161109273192175,
+    "model_response": "answer"
+  },
+  {
+    "id": "6",
+    "question": "Fred watered the plants flat.",
+    "gold_answer": "1",
+    "surprisal": 0.41322823020614396,
+    "model_response": "answer"
+  },
+  {
+    "id": "7",
+    "question": "Bill coughed his way out of the restaurant.",
+    "gold_answer": "1",
+    "surprisal": 0.3875757827470969,
+    "model_response": "answer"
+  },
+  {
+    "id": "8",
+    "question": "We're dancing the night away.",
+    "gold_answer": "1",
+    "surprisal": 0.8958786305291656,
+    "model_response": "answer"
+  },
+  {
+    "id": "9",
+    "question": "Herman hammered the metal flat.",
+    "gold_answer": "1",
+    "surprisal": 0.39469422887488637,
+    "model_response": "answer"
+  },
+  {
+    "id": "10",
+    "question": "The critics laughed the play off the stage.",
+    "gold_answer": "1",
+    "surprisal": 0.2448643545808729,
+    "model_response": "answer"
+  }
+]
