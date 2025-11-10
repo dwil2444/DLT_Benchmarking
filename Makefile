@@ -7,8 +7,8 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= meta-llama/Meta-Llama-3-8B-Instruct#Qwen/Qwen2.5-32B-Instruct#google/gemma-7b-it
-MODEL_ID := meta-llama8B#$(firstword $(subst /, ,$(MODEL)))
+MODEL ?= mistralai/Ministral-8B-Instruct-2410#meta-llama/Meta-Llama-3-8B-Instruct#Qwen/Qwen2.5-32B-Instruct#google/gemma-7b-it
+MODEL_ID := mistralai#$(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= cola
 
 

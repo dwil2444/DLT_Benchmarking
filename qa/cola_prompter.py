@@ -167,12 +167,12 @@ class CoLAPrompter(BasePrompter):
         Looks for the 'answer' field or just grabs text inside quotes/brackets.
         """
         # Try to find "answer": "..."
-        match = re.search(r'["\']answer["\']\s*:\s*["\'](.*?)["\']', raw)
+        match = re.search(r'["\']answer["\']\s*:\s*[0-9]', raw)
         if match:
-            answer = match.group(1)
+            answer = match.group().split("\"answer\":")[1].strip()
         else:
             # fallback: strip to last quoted segment
-            match = re.findall(r'["\'](.*?)["\']', raw)
+            match = re.findall(r'[0-9]', raw)
             if match:
                 answer = match[-1]
             else:
