@@ -9,6 +9,7 @@ from qa.qamr_prompter import QAMRPrompter
 from qa.hotpotqa_prompter import HotPotQAPrompter
 from qa.newsqa_prompter import NewsQAPrompter
 from qa.cosmosqa_prompter import CosmosQAPrompter
+from qa.cola_prompter import CoLAPrompter
 
 
 PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
@@ -21,6 +22,7 @@ PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
     "squad": SquadPrompter,
     "sciqa": ScienceQAPrompter,
     "hotpotqa": HotPotQAPrompter,
+    "cola" : CoLAPrompter
 }
 
 

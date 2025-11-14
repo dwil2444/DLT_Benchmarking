@@ -45,7 +45,7 @@ def answer_questions(input_json: str,
         logger.info(f"Response: {response}")
         logger.info("="*100)
         results.append(result)
-
+ 
     with open(output_json, "w") as fout:
         json.dump(results, fout, indent=2, ensure_ascii=False)
 
