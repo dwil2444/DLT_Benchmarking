@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= Qwen/Qwen2.5-32B-Instruct#Qwen/Qwen2.5-7B-Instruct#mistralai/Ministral-8B-Instruct-2410#meta-llama/Meta-Llama-3-8B-Instruct#google/gemma-7b-it
-MODEL_ID := Qwen7B#$(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= cola
+MODEL ?= google/gemma-7b-it#Qwen/Qwen2.5-32B-Instruct#Qwen/Qwen2.5-7B-Instruct#mistralai/Ministral-8B-Instruct-2410#meta-llama/Meta-Llama-3-8B-Instruct#google/gemma-7b-it
+MODEL_ID := gemma#$(firstword $(subst /, ,$(MODEL)))
+DATASET_NAME ?= qasrl
 
 
 # Include config depending on environment
@@ -92,7 +92,6 @@ dataset_qa: init_dirs
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
 		--model_name "$(MODEL)" \
-		--is_large_model = True \
 		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" > $(LOG_DIR)/$(DATASET_NAME)_qrp.log 2> $(LOG_DIR)/$(DATASET_NAME)_qrp.err 
 
 quoref_qa: 
