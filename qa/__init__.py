@@ -10,19 +10,21 @@ from qa.hotpotqa_prompter import HotPotQAPrompter
 from qa.newsqa_prompter import NewsQAPrompter
 from qa.cosmosqa_prompter import CosmosQAPrompter
 from qa.cola_prompter import CoLAPrompter
+from qa.supergpqaprompter import SuperGPQAPrompter
 
 
 PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
+    "cola" : CoLAPrompter,
     "cosmosqa": CosmosQAPrompter,
     "drop": DropPrompter,
-    "quoref": QuorefPrompter,
+    "hotpotqa": HotPotQAPrompter,
+    "newsqa": NewsQAPrompter,
     "qamr": QAMRPrompter,
     "qasrl": QASRLPrompter,
-    "newsqa": NewsQAPrompter,
-    "squad": SquadPrompter,
+    "quoref": QuorefPrompter,
     "sciqa": ScienceQAPrompter,
-    "hotpotqa": HotPotQAPrompter,
-    "cola" : CoLAPrompter
+    "squad": SquadPrompter,
+    "supergpqa": SuperGPQAPrompter,
 }
 
 
