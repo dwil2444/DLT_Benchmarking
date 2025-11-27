@@ -192,7 +192,7 @@ class SuperGPQAPrompter(BasePrompter):
                       surprisal: float) -> dict:
 
         return {
-            "id": example.id,
+            "id": example.uuid,
             "question": example.question,
             "options": example.options,
             "gold_answer": example.gold_answer_letter,

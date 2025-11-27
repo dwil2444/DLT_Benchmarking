@@ -1,11 +1,13 @@
 from typing import Type
 from base_qa.base_prompter import BasePrompter
 from base_qa.quoref_prompter import QuorefPrompter
+from base_qa.supergpqaprompter import SuperGPQABasePrompter
 
 
 
 PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
     "quoref": QuorefPrompter,
+    "supergpqa": SuperGPQABasePrompter,
 }
 
 

@@ -8,8 +8,10 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= google/gemma-7b-it#Qwen/Qwen2.5-32B-Instruct#Qwen/Qwen2.5-7B-Instruct#mistralai/Ministral-8B-Instruct-2410#meta-llama/Meta-Llama-3-8B-Instruct#google/gemma-7b-it
-MODEL_ID := gemma#$(firstword $(subst /, ,$(MODEL)))
+MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= qasrl
+MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
+ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
 
 # Include config depending on environment
@@ -88,17 +90,22 @@ dataset_preprocessing: init_dirs
 	--split "train" > $(LOG_DIR)/dpqs.log 2> $(LOG_DIR)/dpqs.err
 
 
-dataset_qa: init_dirs
+
+base_qa: init_dirs
+	@echo "Running QA with model: $(MODEL_ID)"
+	$(PYTHON) -m base_qa.run_prompting --input_json "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
+		--model_name "$(MODEL)" \
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(ALIGNMENT)_$(DATASET_NAME)_answers.json" > \
+		$(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_brp.log 2> $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_brp.err
+
+
+instruct_qa: init_dirs
 	@echo "Running QA with model: $(MODEL_ID)"
 	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
 		--model_name "$(MODEL)" \
-		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" > $(LOG_DIR)/$(DATASET_NAME)_qrp.log 2> $(LOG_DIR)/$(DATASET_NAME)_qrp.err 
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" > \
+		$(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_qrp.log 2> $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_qrp.err
 
-quoref_qa: 
-	@echo "Running QA with model: $(MODEL_ID)"
-	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/quoref/eval.json" \
-		--model_name "$(MODEL)" \
-		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json" > $(LOG_DIR)/qrp.log 2> $(LOG_DIR)/qrp.err
 
 quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
@@ -148,14 +155,8 @@ quoref_bin_entropy:
 		--title "$(MODEL_ID) Quoref" > $(LOG_DIR)/eqben.log 2> $(LOG_DIR)/eqben.err
 
 
-srl_qa: #srl_preprocessing
-	@echo "Running SRL QA with model: $(MODEL_ID)"
-	$(PYTHON) -m qa.run_prompting --input_json "$(ROOT_DIR)/data/qasrl/eval.json" \
-		--model_name "$(MODEL)" \
-		--output_json "$(OUTPUT_DIR)/qasrl_answers.json" > $(LOG_DIR)/qsl.log 2> $(LOG_DIR)/qsl.err
 
-
-srl_bin_eval: srl_qa
+srl_bin_eval:
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/qasrl_answers.json"  \
@@ -164,7 +165,7 @@ srl_bin_eval: srl_qa
 		--title "$(MODEL_ID) QASRL" > $(LOG_DIR)/eqsrl.log 2> $(LOG_DIR)/eqsrl.err
 
 
-srl_bin_entropy: srl_qa
+srl_bin_entropy:
 	@echo "Creating SRL Plot for Accuracy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/qasrl_answers.json"  \
