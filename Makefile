@@ -107,6 +107,23 @@ instruct_qa: init_dirs
 		$(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_qrp.log 2> $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_qrp.err
 
 
+
+batch_instruct_qa: init_dirs
+	@echo "Running Instruct QA with model: $(MODEL_ID)"
+	$(PYTHON) -m batched_qa.run_prompting --input_json "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
+		--model_name "$(MODEL)" \
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+		> $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_qrp.log 2> $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_qrp.err
+
+
+batch_base_qa: init_dirs
+	@echo "Running Base QA with model: $(MODEL_ID)"
+	$(PYTHON) -m batched_base_qa.run_prompting --input_json "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
+        --model_name "$(MODEL)" \
+        --output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(ALIGNMENT)_$(DATASET_NAME)_answers.json" \
+        > $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_bbrp.log 2> $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_bbrp.err
+		
+
 quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
 	$(PYTHON) -m evaluations.qa_bin_eval_fixed --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
