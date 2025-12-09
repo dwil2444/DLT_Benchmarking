@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= google/gemma-7b-it#Qwen/Qwen2.5-32B-Instruct#Qwen/Qwen2.5-7B-Instruct#mistralai/Ministral-8B-Instruct-2410#meta-llama/Meta-Llama-3-8B-Instruct#google/gemma-7b-it
+MODEL ?= Qwen/Qwen2.5-7B-Instruct#Qwen/Qwen2.5-32B-Instruct#Qwen/Qwen2.5-7B-Instruct#mistralai/Ministral-8B-Instruct-2410#meta-llama/Meta-Llama-3-8B-Instruct#google/gemma-7b-it
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= qasrl
+DATASET_NAME ?= gsm8k
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 

@@ -1,16 +1,14 @@
 #!/bin/bash
-#SBATCH --job-name=llm_a100_eval
+#SBATCH --job-name=mistralaibase_h100_eval
 #SBATCH --output=./slurm_output/%x_%j_%J.log
 #SBATCH --error=./slurm_output/%x_%j_%J.err
 #SBATCH --partition=gpu
-#SBATCH --reservation=dw3zn_110
-#SBATCH --qos=csresnolim
+#SBATCH --nodelist=serval08
 #SBATCH --ntasks=1
-#SBATCH --ntasks-per-node=1
 #SBATCH --cpus-per-task=32
-#SBATCH --mem=256G
-#SBATCH --gres=gpu:4
-#SBATCH --mail-type=END
+#SBATCH --mem=8G
+#SBATCH --gres=gpu:2
+#SBATCH --mail-type=FAIL,END
 #SBATCH --mail-user=czm5kz@virginia.edu
 #SBATCH -t 72:00:00
 
@@ -25,7 +23,13 @@ gpu_ids=$(seq -s, 0 $(($num_gpus - 1)))
 export CUDA_VISIBLE_DEVICES=$gpu_ids
 echo "CUDA DEVICES: $CUDA_VISIBLE_DEVICES"
 
-nvidia-smi
+# # Threading and Hugging Face cache
+# export OMP_NUM_THREADS=$(($(nproc) / 2))
+# export HF_HOME="/p/saliencyoracle/.cache/huggingface"
+# export HF_DATASETS_CACHE="$HF_HOME/datasets"
+# export TRANSFORMERS_CACHE="$HF_HOME/hub"
+# export HF_TOKEN_PATH="$HF_HOME/token"
+# export HF_TOKEN=$(cat "$HF_TOKEN_PATH")
 
 # Load modules & Conda
 source /etc/profile.d/modules.sh
@@ -38,13 +42,18 @@ else
     exit 1
 fi
 
+WORK_DIR="/u/czm5kz/Research/DLT_Benchmarking"
+cd ${WORK_DIR}
+
 which python
 python -V
 
 start=$(date +%s)
 
 # use Makefile
-make dataset_qa
+# make CONFIG=remote MODEL="Qwen/Qwen2.5-32B-Instruct" DATASET_NAME=qasrl srl_qa
+
+make MODEL=mistralai/Mistral-7B-v0.3 DATASET_NAME=gsm8k batch_base_qa
 
 end=$(date +%s)
 secs=$((end-start))
