@@ -197,18 +197,11 @@ class GSM8KBatchedPrompter(BatchedBaseQAPrompter):
         raw = raw.strip()
 
         # JSON style
-        m = re.search(r'["\']answer["\']\s*:\s*["\']?([A-Za-z]*[0-9]+[A-Za-z]*)["\']?', raw)
-        print("Raw:", raw)
-        print("Got response:", m)
+        m = re.search(r'["\']?answer["\']?\s*:\s*["\']?([A-Za-z]*[0-9]+[A-Za-z]*)["\']?', raw)
         if m:
             return m.group(1)
 
-        # # A-F letter
-        # m = re.search(r'\b([A-Fa-f])\b', raw)
-        # if m:
-        #     return m.group(1).upper()
-
-        # return raw.upper()
+        return raw
 
 
     def format_result(self,
