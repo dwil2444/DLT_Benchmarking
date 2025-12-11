@@ -245,7 +245,7 @@ sensitivity_eval: init_dirs
 		--base_json "$(OUTPUT_DIR)/$(MODEL_ID)_base_$(DATASET_NAME)_answers.json" \
 		--instruct_json "$(OUTPUT_DIR)/$(MODEL_ID)_instruct_$(DATASET_NAME)_answers.json" \
 		--model_name "$(MODEL_ID)" \
-		--output_csv "$(OUTPUT_DIR)/$(MODEL_ID)_slopes.csv" \
+		--output_csv "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_slopes.csv" \
 		--output_dir "$(OUTPUT_DIR)/$(MODEL_ID)_plots_no_hdr" \
 		> $(LOG_DIR)/compute_dlt_slopes.log 2> $(LOG_DIR)/compute_dlt_slopes.err
 
@@ -258,11 +258,11 @@ sensitivity_eval: init_dirs
 		> $(LOG_DIR)/surprisal_alignment_dist.log 2> $(LOG_DIR)/surprisal_alignment_dist.err
 
 
-dual_space_plots_before_vs_after:
-	$(PYTHON) -m utils.combined_slope_v_intercept \
-	--dir_path results_$(DATASET_NAME)/ \
-	--target_metric "surprisal" \
-  	--output_path $(DATASET_NAME)_slope_shift_dlt.pdf
+dual_space_plots_base_vs_instruct:
+	@echo "Generating Dual Space Plots for Base vs Instruct Models: $(MODEL_ID)"
+	$(PYTHON) -m utils.dual_space_rlhf --dir_path "/home/dw3zn/Desktop/Repos/dlt_benchmarking/.dump_rlhf/supergpqa" \
+		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_dual_space_base_instruct.pdf" > $(LOG_DIR)/dspbi.log 2> $(LOG_DIR)/dspbi.err
+
 
 analysis_pipeline: surprisal_complexity_tradeoff
 #nalysis_pipeline: stratified_entropy

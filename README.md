@@ -9,9 +9,8 @@ Visualizes before→after regression shifts in slope–intercept space for DLT-C
 
 | Argument          | Type  | Description                                                                                                                                                                               |
 | ----------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--dir_path`      | `str` | Directory containing per-model regression CSVs (e.g., `quoref_llama_entropy_complexity.csv`). Each must include `target_metric`, `metric`, `condition`, `slope`, and `intercept` columns. |
-| `--output_path`   | `str` | Path to save the output PDF (default: `slope_shift_dlt.pdf`).                                                                                                                             |
-| `--target_metric` | `str` | Regression target to visualize (`entropy` or `surprisal`).                                                                                                                                |
+| `--dir_path`      | `str` | Directory  containing all the csv from the output of each per-model call on `utils.compute_dlt_slopes`. The expected file name format is: `$(DATASET_NAME)_$(MODEL_ID)_slopes.csv` |
+| `--output_path`   | `str` | Path to save the output PDF (default: `dual_space_base_instruct.pdf`). |
 
 **Example:**
 
