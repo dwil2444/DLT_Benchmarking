@@ -200,8 +200,13 @@ class GSM8KBatchedPrompter(BatchedBaseQAPrompter):
         m = re.search(r'["\']?answer["\']?\s*:\s*["\']?([A-Za-z]*[0-9]+[A-Za-z]*)["\']?', raw)
         if m:
             return m.group(1)
-
-        return raw
+        
+        else:
+            m = re.search(r'[0-9]+', raw)
+            if m:
+                return m.group(0)
+            else:   
+                return raw
 
 
     def format_result(self,

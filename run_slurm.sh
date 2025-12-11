@@ -6,7 +6,7 @@
 #SBATCH --nodelist=serval08
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
-#SBATCH --mem=8G
+#SBATCH --mem=10G
 #SBATCH --gres=gpu:2
 #SBATCH --mail-type=FAIL,END
 #SBATCH --mail-user=czm5kz@virginia.edu
@@ -18,6 +18,7 @@ mkdir -p ./slurm_output
 echo "Running on node: ${HOSTNAME}"
 
 # GPU info
+nvidia-smi
 num_gpus=$(nvidia-smi --query-gpu=name --format=csv,noheader | wc -l)
 gpu_ids=$(seq -s, 0 $(($num_gpus - 1)))
 export CUDA_VISIBLE_DEVICES=$gpu_ids
