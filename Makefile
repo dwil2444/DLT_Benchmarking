@@ -225,39 +225,44 @@ slope_intercept_plots:
 	--lexical_filtering True
 
 
-rvsuanalysis:
-	$(PYTHON) -m evaluations.rvu_accuracy --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
-		--n_reps 100 \
-		--top_p 0.25 \
-		--hdr_coverage 0.38 \
-		--control_for_lexical True \
+
+mcq_eval: init_dirs # generate box plots
+	@echo "Generating Box Plots for $(MODEL_ID) in $(OUTPUT_DIR)"
+	$(PYTHON) -m evaluations.mcqa_rvu_accuracy --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(ALIGNMENT)_$(DATASET_NAME)_answers.json" \
 		--model_name "$(MODEL_ID)" \
+		--top_p 0.20 \
 		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/era.log 2> $(LOG_DIR)/era.err
 
-	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/hard_vs_random_summary.csv" \
-		--perf_metric "f1" \
-		--plot_filename "$(MODEL_ID)_$(DATASET_NAME)_f1_rvsu.pdf" \
-		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erapf.log 2> $(LOG_DIR)/erapf.err
-
-	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/hard_vs_random_summary.csv" \
-		--perf_metric "precision" \
-		--plot_filename "$(MODEL_ID)_$(DATASET_NAME)_precision_rvsu.pdf" \
-		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erap.log 2> $(LOG_DIR)/erap.err
+	$(PYTHON) -m utils.plot_mcqa_results --csv_path "$(OUTPUT_DIR)/$(MODEL_ID)_hard_vs_random_summary.csv" \
+		--output_path "$(OUTPUT_DIR)/$(MODEL_ID)_mcqa_boxplot.pdf" > $(LOG_DIR)/pmr.log 2> $(LOG_DIR)/pmr.err
 
 
-	$(PYTHON) -m evaluations.rvu_plots --csv_path "$(OUTPUT_DIR)/hard_vs_random_summary.csv" \
-		--perf_metric "recall" \
-		--plot_filename "$(MODEL_ID)_$(DATASET_NAME)_recall_rvsu.pdf" \
-		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/erar.log 2> $(LOG_DIR)/erar.err
-
-	mv "$(OUTPUT_DIR)/hard_vs_random_summary.csv" $(ROOT_DIR)/.dump_acc/$(MODEL_ID)/$(DATASET_NAME)_hard_vs_random_summary.csv
 
 
-dual_space_plots_before_vs_after:
-	$(PYTHON) -m utils.combined_slope_v_intercept \
-	--dir_path results_$(DATASET_NAME)/ \
-	--target_metric "surprisal" \
-  	--output_path $(DATASET_NAME)_slope_shift_dlt.pdf
+sensitivity_eval: init_dirs
+	@echo "Generating Sensitivity Analysis for $(MODEL_ID) in $(OUTPUT_DIR)"
+	$(PYTHON) -m utils.compute_dlt_slopes \
+		--base_json "$(OUTPUT_DIR)/$(MODEL_ID)_base_$(DATASET_NAME)_answers.json" \
+		--instruct_json "$(OUTPUT_DIR)/$(MODEL_ID)_instruct_$(DATASET_NAME)_answers.json" \
+		--model_name "$(MODEL_ID)" \
+		--output_csv "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_slopes.csv" \
+		--output_dir "$(OUTPUT_DIR)/$(MODEL_ID)_plots_no_hdr" \
+		> $(LOG_DIR)/compute_dlt_slopes.log 2> $(LOG_DIR)/compute_dlt_slopes.err
+
+	$(PYTHON) -m utils.surprisal_alignment_dist \
+		--base_json "$(OUTPUT_DIR)/$(MODEL_ID)_base_$(DATASET_NAME)_answers.json" \
+		--instruct_json "$(OUTPUT_DIR)/$(MODEL_ID)_instruct_$(DATASET_NAME)_answers.json" \
+		--output_dir "$(OUTPUT_DIR)/$(MODEL_ID)_surprisal" \
+		--plot_filename "$(MODEL_ID)_surprisal_dist.pdf" \
+		--stats_filename "$(MODEL_ID)_surprisal_stats.csv" \
+		> $(LOG_DIR)/surprisal_alignment_dist.log 2> $(LOG_DIR)/surprisal_alignment_dist.err
+
+
+dual_space_plots_base_vs_instruct:
+	@echo "Generating Dual Space Plots for Base vs Instruct Models: $(MODEL_ID)"
+	$(PYTHON) -m utils.dual_space_rlhf --dir_path "/home/dw3zn/Desktop/Repos/dlt_benchmarking/.dump_rlhf/supergpqa" \
+		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_dual_space_base_instruct.pdf" > $(LOG_DIR)/dspbi.log 2> $(LOG_DIR)/dspbi.err
+
 
 analysis_pipeline: surprisal_complexity_tradeoff
 #nalysis_pipeline: stratified_entropy
