@@ -112,7 +112,7 @@ batch_instruct_qa: init_dirs
 	@echo "Running Instruct QA with model: $(MODEL_ID)"
 	$(PYTHON) -m batched_qa.run_prompting --input_json "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
 		--model_name "$(MODEL)" \
-		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+		--output_json "$(OUTPUT_DIR)/$(MODEL_ID)_$(ALIGNMENT)_$(DATASET_NAME)_answers.json" \
 		> $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_qrp.log 2> $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_qrp.err
 
 
@@ -260,7 +260,7 @@ sensitivity_eval: init_dirs
 
 dual_space_plots_base_vs_instruct:
 	@echo "Generating Dual Space Plots for Base vs Instruct Models: $(MODEL_ID)"
-	$(PYTHON) -m utils.dual_space_rlhf --dir_path "/home/dw3zn/Desktop/Repos/dlt_benchmarking/.dump_rlhf/supergpqa" \
+	$(PYTHON) -m utils.dual_space_rlhf --dir_path $(OUTPUT_DIR) \
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_dual_space_base_instruct.pdf" > $(LOG_DIR)/dspbi.log 2> $(LOG_DIR)/dspbi.err
 
 

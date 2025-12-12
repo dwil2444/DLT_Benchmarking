@@ -32,8 +32,8 @@ def main(outfname: str = "data/gam8k/eval.json",
             entry = {
                 "id": f"gsm8k-{i:04d}",
                 "instruction": (
-                    "Answer the following math problem. "
-                    "Return the answer in JSON format: { \"answer\": \"<your answer>\" }."
+                    "Solve the following math problem step by step and then "
+                    "return your answer in JSON format: { \"answer\": \"<your answer>\" }."
                 ),
 
                 "question": question,
