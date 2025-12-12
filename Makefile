@@ -245,7 +245,7 @@ sensitivity_eval: init_dirs
 		--base_json "$(OUTPUT_DIR)/$(MODEL_ID)_base_$(DATASET_NAME)_answers.json" \
 		--instruct_json "$(OUTPUT_DIR)/$(MODEL_ID)_instruct_$(DATASET_NAME)_answers.json" \
 		--model_name "$(MODEL_ID)" \
-		--output_csv "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_slopes.csv" \
+		--output_csv "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_base_instruct_slopes.csv" \
 		--output_dir "$(OUTPUT_DIR)/$(MODEL_ID)_plots_no_hdr" \
 		> $(LOG_DIR)/compute_dlt_slopes.log 2> $(LOG_DIR)/compute_dlt_slopes.err
 
