@@ -33,7 +33,7 @@ def compute_accuracy(model_name:str, dataset_name:str):
 
 
 if __name__ == "__main__":
-    model_name = "mistralai_base"
+    model_name = "mistralai_instruct"
     dataset = "gsm8k"
 
     acc = compute_accuracy(model_name, dataset)
