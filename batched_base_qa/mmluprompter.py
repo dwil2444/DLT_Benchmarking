@@ -1,177 +1,78 @@
-# batched_qa/mmlu_prompter.py
+# batched_base_qa/mmluprompter.py
 
-from qa.promptbuilder import ChatPromptBuilder
-from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
 import re
 import math
 import torch
-import torch.special
 import torch.nn.functional as F
-from typing import Dict, List
+import torch.special
+from typing import List, Dict
+
+from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
 from utils.logger import CustomLogger
 from utils.misc import GetDevice
-from batched_qa.base_prompter import BasePrompter
+
+from batched_base_qa.base_prompter import BatchedBaseQAPrompter
+
 
 logger = CustomLogger(__name__).logger
 
 
-class MMLUPrompter(BasePrompter):
+class MMLUBatchedPrompter(BatchedBaseQAPrompter):
     """
-    Prompter for MMLU using chat-style instruct prompts.
-    Mirrors SuperGPQAPrompter structure for consistency in evaluation.
+    Prompter for MMLU using *base* (pre-alignment) models.
+    Plain-text prompting, no system/user chat roles.
+    Mirrors SuperGPQABatchedPrompter for consistency.
     """
 
     def __init__(self, model_name: str, kshot: int = 0, is_large_model: bool = False):
-        super().__init__(model_name, kshot)
+        super().__init__(model_name, kshot, is_large_model)
 
-        # ---------------------------
-        # TOKENIZER (left padding)
-        # ---------------------------
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self.tokenizer.pad_token = self.tokenizer.eos_token
-        self.tokenizer.padding_side = "left"
+    # ----------------------------------------------------
+    # PROMPT BUILDING (PLAIN TEXT)
+    # ----------------------------------------------------
+    def build_prompt(self, example) -> str:
+        """
+        Expected structure:
 
-        # ---------------------------
-        # MODEL LOAD + QUANTIZATION
-        # ---------------------------
-        if is_large_model:
-            quant_config = BitsAndBytesConfig(
-                load_in_4bit=True,
-                bnb_4bit_use_double_quant=True,
-                bnb_4bit_quant_type="nf4",
-                bnb_4bit_compute_dtype="float16"
-            )
-        else:
-            quant_config = BitsAndBytesConfig(load_in_8bit=True)
+            Question:
+            <question>
 
-        self.model = AutoModelForCausalLM.from_pretrained(
-            model_name,
-            torch_dtype=torch.float16,
-            device_map="auto",
-            quantization_config=quant_config,
-        )
+            Options:
+            A. ...
+            B. ...
+            C. ...
 
-        self.model.eval()
-        self.device = GetDevice()
-        self.kshot = kshot
-
-        # Some models (Gemma) do not allow system messages
-        self.allow_system = not model_name.startswith("google/gemma")
-
-    # ============================================================
-    # PROMPT BUILDING
-    # ============================================================
-    def build_prompt(self, example):
-        pb = ChatPromptBuilder(allow_system=self.allow_system)
-
-        # MMLU preprocessing does NOT include an instruction in the example.
-        # We inject the correct instruction here.
-        instruction = (
-            "Answer the following multiple-choice question. "
-            "Return the answer in JSON format: { \"answer\": \"<option_letter>\" }."
-        )
-
-        if self.allow_system:
-            pb.system(instruction + "\n")
-
-        # Options come preprocessed as example.options = {A:..., B:...}
+            Answer:
+        """
         opts = "\n".join(f"{k}. {v}" for k, v in example.options.items())
 
-        pb.user(
+        prompt = (
+            f"Answer the following multiple-choice question.\n\n"
             f"Question:\n{example.question}\n\n"
-            f"Options:\n{opts}\n"
+            f"Options:\n{opts}\n\n"
+            f"Answer:"
         )
 
-        return pb.build()
+        return prompt
 
-    # ============================================================
-    # BATCH TOKENIZATION
-    # ============================================================
-    def _batch_chat_templates(self, examples: List) -> Dict[str, torch.Tensor]:
-        chat_prompts = [self.build_prompt(ex) for ex in examples]
+    # ----------------------------------------------------
+    # BATCH TOKENIZATION (PLAIN TEXT)
+    # ----------------------------------------------------
+    def _batch_tokenize(self, examples: List) -> Dict[str, torch.Tensor]:
+        prompts = [self.build_prompt(ex) for ex in examples]
 
-        encoded = self.tokenizer.apply_chat_template(
-            chat_prompts,
-            add_generation_prompt=True,
+        encoded = self.tokenizer(
+            prompts,
             return_tensors="pt",
-            return_dict=True,
-            padding=True      # safe because padding_side="left"
+            padding=True,
+            add_special_tokens=True,
         ).to(self.model.device)
 
         return encoded
 
-    # ============================================================
-    # BATCH ENTROPY (prompt-only)
-    # ============================================================
-    @torch.no_grad()
-    def compute_generation_entropy_batch(self, examples: List) -> List[float]:
-        data = self._batch_chat_templates(examples)
-        logits = self.model(
-            input_ids=data["input_ids"],
-            attention_mask=data["attention_mask"]
-        ).logits
-
-        probs = F.softmax(logits, dim=-1)
-        ent = torch.sum(torch.special.entr(probs), dim=-1)
-
-        mask = data["attention_mask"].bool()
-        mean_ent = (ent * mask).sum(dim=1) / mask.sum(dim=1)
-
-        return mean_ent.tolist()
-
-    # ============================================================
-    # BATCH SURPRISAL
-    # ============================================================
-    @torch.no_grad()
-    def compute_surprisal_batch(
-        self,
-        examples: List,
-        max_new_tokens: int = 128,
-        num_beams: int = 1
-    ) -> List[float]:
-
-        data = self._batch_chat_templates(examples)
-
-        outputs = self.model.generate(
-            **data,
-            max_new_tokens=max_new_tokens,
-            pad_token_id=self.tokenizer.eos_token_id,
-            eos_token_id=[self.tokenizer.eos_token_id],
-            num_beams=num_beams,
-            do_sample=False,
-            return_dict_in_generate=True,
-            output_scores=True
-        )
-
-        sequences = outputs.sequences
-        batch = sequences.size(0)
-
-        # Stable because left padding ensures identical prompt lengths
-        prompt_length = data["input_ids"].shape[1]
-
-        surprisals = []
-        for b in range(batch):
-            step_surp = []
-
-            for t, step_logits in enumerate(outputs.scores):
-                token_id = sequences[b, prompt_length + t]
-
-                if token_id in [
-                    self.tokenizer.eos_token_id,
-                    self.tokenizer.pad_token_id
-                ]:
-                    continue
-
-                prob = F.softmax(step_logits[b], dim=-1)[token_id].item()
-                step_surp.append(-math.log2(prob + 1e-12))
-
-            surprisals.append(max(step_surp) if step_surp else 0.0)
-
-        return surprisals
-
-    # ============================================================
+    # ----------------------------------------------------
     # BATCH GENERATION
-    # ============================================================
+    # ----------------------------------------------------
     @torch.no_grad()
     def run_batch(
         self,
@@ -179,8 +80,7 @@ class MMLUPrompter(BasePrompter):
         max_new_tokens: int = 1024,
         temperature: float = None
     ) -> List[str]:
-
-        data = self._batch_chat_templates(examples)
+        data = self._batch_tokenize(examples)
         prompt_length = data["input_ids"].shape[1]
 
         gen_outputs = self.model.generate(
@@ -193,35 +93,120 @@ class MMLUPrompter(BasePrompter):
         )
 
         sequences = gen_outputs
-        out_texts = []
+        outputs = []
 
         for b in range(sequences.size(0)):
             gen_ids = sequences[b][prompt_length:]
             decoded = self.tokenizer.decode(gen_ids, skip_special_tokens=True)
-            out_texts.append(decoded)
+            outputs.append(decoded)
 
-        return out_texts
+        return outputs
 
-    # ============================================================
-    # PARSE RAW MODEL OUTPUT
-    # ============================================================
+    # ----------------------------------------------------
+    # BATCH ENTROPY (GENERATION ENTROPY)
+    # ----------------------------------------------------
+    @torch.no_grad()
+    def compute_generation_entropy_batch(self, examples: List) -> List[float]:
+        data = self._batch_tokenize(examples)
+
+        outputs = self.model.generate(
+            **data,
+            max_new_tokens=128,
+            do_sample=False,
+            output_scores=True,
+            return_dict_in_generate=True,
+            pad_token_id=self.tokenizer.eos_token_id,
+        )
+
+        sequences = outputs.sequences
+        batch_size = sequences.size(0)
+        prompt_length = data["input_ids"].shape[1]
+
+        entropies_list = []
+
+        for b in range(batch_size):
+            gen_ids = sequences[b, prompt_length:]
+            entropies = []
+
+            for step_logits, tok_id in zip(outputs.scores, gen_ids):
+                if tok_id == self.tokenizer.eos_token_id:
+                    continue
+
+                probs = F.softmax(step_logits[b], dim=-1)
+                ent = torch.sum(torch.special.entr(probs), dim=-1)
+                entropies.append(ent.item())
+
+            entropies_list.append(max(entropies) if entropies else 0.0)
+
+        return entropies_list
+
+    # ----------------------------------------------------
+    # BATCH SURPRISAL (GENERATION SURPRISAL)
+    # ----------------------------------------------------
+    @torch.no_grad()
+    def compute_surprisal_batch(
+        self,
+        examples: List,
+        max_new_tokens: int = 128,
+        num_beams: int = 1,
+    ) -> List[float]:
+
+        data = self._batch_tokenize(examples)
+
+        outputs = self.model.generate(
+            **data,
+            max_new_tokens=max_new_tokens,
+            do_sample=False,
+            num_beams=num_beams,
+            output_scores=True,
+            return_dict_in_generate=True,
+            pad_token_id=self.tokenizer.eos_token_id,
+        )
+
+        sequences = outputs.sequences
+        batch_size = sequences.size(0)
+        prompt_length = data["input_ids"].shape[1]
+
+        surprisal_list = []
+
+        for b in range(batch_size):
+            gen_ids = sequences[b, prompt_length:]
+            surprisals = []
+
+            for step_logits, tok_id in zip(outputs.scores, gen_ids):
+                if tok_id == self.tokenizer.eos_token_id:
+                    continue
+
+                probs = F.softmax(step_logits[b], dim=-1)
+                p = probs[tok_id].item()
+                surprisals.append(-math.log2(p + 1e-12))
+
+            surprisal_list.append(max(surprisals) if surprisals else 0.0)
+
+        return surprisal_list
+
+    # ----------------------------------------------------
+    # PARSE RESPONSE
+    # ----------------------------------------------------
     def parse_qa_response(self, raw: str) -> str:
-        # JSON format first
-        match = re.search(r'["\']answer["\']\s*:\s*["\']([A-Za-z])["\']', raw)
-        if match:
-            return match.group(1).strip().upper()
+        raw = raw.strip()
 
-        # fallback A–F
-        match = re.search(r'\b([A-F])\b', raw)
-        if match:
-            return match.group(1).upper()
+        # JSON-style
+        m = re.search(r'["\']answer["\']\s*:\s*["\']([A-Za-z])["\']', raw)
+        if m:
+            return m.group(1).upper()
 
-        return raw.strip().upper()
+        # A–F fallback
+        m = re.search(r'\b([A-Fa-f])\b', raw)
+        if m:
+            return m.group(1).upper()
 
-    # ============================================================
-    # FORMAT FINAL OUTPUT RECORD
-    # ============================================================
-    def format_result(self, example, response, entropy, surprisal):
+        return raw.upper()
+
+    # ----------------------------------------------------
+    # FORMAT FINAL RESULT
+    # ----------------------------------------------------
+    def format_result(self, example, response: str, entropy: float, surprisal: float) -> dict:
         return {
             "id": getattr(example, "id", None),
             "question": example.question,
