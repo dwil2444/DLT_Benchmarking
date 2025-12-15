@@ -47,7 +47,6 @@ class BatchedBaseQAPrompter(BasePrompter):
             torch_dtype=torch.float16,
             device_map="auto",
             quantization_config=quant_config,
-            cache_dir="/bigtemp/czm5kz"
         )
         self.model.eval()
         self.device = GetDevice()

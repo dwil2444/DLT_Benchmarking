@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=mistralaibase_h100_eval
+#SBATCH --job-name=llamabase_h100_eval
 #SBATCH --output=./slurm_output/%x_%j_%J.log
 #SBATCH --error=./slurm_output/%x_%j_%J.err
 #SBATCH --partition=gpu
@@ -26,11 +26,28 @@ echo "CUDA DEVICES: $CUDA_VISIBLE_DEVICES"
 
 # # Threading and Hugging Face cache
 # export OMP_NUM_THREADS=$(($(nproc) / 2))
-# export HF_HOME="/p/saliencyoracle/.cache/huggingface"
+# export HF_HOME="/bigtemp/czm5kz"
 # export HF_DATASETS_CACHE="$HF_HOME/datasets"
 # export TRANSFORMERS_CACHE="$HF_HOME/hub"
 # export HF_TOKEN_PATH="$HF_HOME/token"
-# export HF_TOKEN=$(cat "$HF_TOKEN_PATH")
+# #export HF_TOKEN=$(cat "$HF_TOKEN_PATH")
+
+# config.remote.mk
+# OUTPUT_DIR := $(ROOT_DIR)/outputs/$(MODEL_ID)/$(DATASET_NAME)/$(HOSTNAME)
+# LOG_DIR := $(ROOT_DIR)/logs/$(MODEL_ID)/$(DATASET_NAME)/$(HOSTNAME)
+
+# OUTPUT_DIR := $(ROOT_DIR)/outputs/$(MODEL_ID)/$(DATASET_NAME)/$(HOSTNAME)
+# LOG_DIR := $(ROOT_DIR)/logs/$(MODEL_ID)/$(DATASET_NAME)/$(HOSTNAME)
+
+# export HF_HOME="/bigtemp/czm5kz"
+# export HF_DATASETS_CACHE="$HF_HOME/datasets"
+# export TRANSFORMERS_CACHE="$HF_HOME/hub"
+# export HF_TOKEN_PATH="$HF_HOME/token"
+
+# export OMP_NUM_THREADS=$(shell expr $(shell nproc) / 2)
+# export CUDA_VISIBLE_DEVICES=$(shell seq -s, 0 $(shell nvidia-smi --query-gpu=name --format=csv,noheader | wc -l | awk '{print $$1 - 1}'))
+
+
 
 # Load modules & Conda
 source /etc/profile.d/modules.sh
@@ -54,7 +71,7 @@ start=$(date +%s)
 # use Makefile
 # make CONFIG=remote MODEL="Qwen/Qwen2.5-32B-Instruct" DATASET_NAME=qasrl srl_qa
 
-make MODEL=mistralai/Mistral-7B-Instruct-v0.3 DATASET_NAME=gsm8k batch_instruct_qa
+make MODEL=meta-llama/Llama-3.1-8B-Instruct DATASET_NAME=gsm8k batch_instruct_qa
 
 end=$(date +%s)
 secs=$((end-start))
