@@ -3,10 +3,10 @@
 #SBATCH --output=./slurm_output/%x_%j_%J.log
 #SBATCH --error=./slurm_output/%x_%j_%J.err
 #SBATCH --partition=gpu
-#SBATCH --nodelist=serval08
+#SBATCH --nodelist=serval09
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=32
-#SBATCH --mem=10G
+#SBATCH --mem=12G
 #SBATCH --gres=gpu:2
 #SBATCH --mail-type=FAIL,END
 #SBATCH --mail-user=czm5kz@virginia.edu
@@ -71,7 +71,7 @@ start=$(date +%s)
 # use Makefile
 # make CONFIG=remote MODEL="Qwen/Qwen2.5-32B-Instruct" DATASET_NAME=qasrl srl_qa
 
-make MODEL=meta-llama/Llama-3.1-8B-Instruct DATASET_NAME=gsm8k batch_instruct_qa
+make MODEL=meta-llama/Llama-3.1-8B DATASET_NAME=gsm8k batch_base_qa
 
 end=$(date +%s)
 secs=$((end-start))
