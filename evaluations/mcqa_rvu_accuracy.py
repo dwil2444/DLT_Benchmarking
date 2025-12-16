@@ -243,7 +243,7 @@ def main(
     model_name: str,
     n_reps: int = 1000,
     top_p: float = 0.10,
-    hdr_coverage: float = 0.38,
+    hdr_coverage: float = 1.0,
     control_for_lexical: bool = True,
     output_dir: str = "hard_vs_random_out",
 ):
