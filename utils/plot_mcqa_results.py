@@ -76,9 +76,11 @@ def plot_mcqa_boxplot_pdf(csv_path: str,
     logger.info("Building box plot PDF figure...")
 
     # -------------------------
-    # SORT METRICS
+    # SORT METRICS (fixed order)
     # -------------------------
-    df = df.sort_values("delta_mean", ascending=False).reset_index(drop=True)
+    metric_order = ["dlt_core", "dlt_full", "tunit_len", "mdl", "length", "sub_clause"]
+    df["complexity_metric"] = pd.Categorical(df["complexity_metric"], categories=metric_order, ordered=True)
+    df = df.sort_values("complexity_metric").reset_index(drop=True)
 
     # -------------------------
     # Emulate a distribution:
