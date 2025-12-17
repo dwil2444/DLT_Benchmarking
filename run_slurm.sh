@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=qwen4Bbase_h100_eval
+#SBATCH --job-name=Olmo3-7Binstruct_h100_eval
 #SBATCH --output=./slurm_output/%x_%j_%J.log
 #SBATCH --error=./slurm_output/%x_%j_%J.err
 #SBATCH --partition=gpu
@@ -71,7 +71,7 @@ start=$(date +%s)
 # use Makefile
 # make CONFIG=remote MODEL="Qwen/Qwen2.5-32B-Instruct" DATASET_NAME=qasrl srl_qa
 
-make MODEL=allenai/Olmo-3-1025-7B DATASET_NAME=gsm8k batch_base_qa
+make MODEL=allenai/Olmo-3-7B-Instruct DATASET_NAME=gsm8k batch_instruct_qa
 
 end=$(date +%s)
 secs=$((end-start))
