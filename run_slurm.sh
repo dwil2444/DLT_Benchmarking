@@ -71,7 +71,7 @@ start=$(date +%s)
 # use Makefile
 # make CONFIG=remote MODEL="Qwen/Qwen2.5-32B-Instruct" DATASET_NAME=qasrl srl_qa
 
-make MODEL=Qwen/Qwen3-4B-Instruct-2507 DATASET_NAME=gsm8k batch_instruct_qa
+make MODEL=allenai/Olmo-3-1025-7B DATASET_NAME=gsm8k batch_base_qa
 
 end=$(date +%s)
 secs=$((end-start))
