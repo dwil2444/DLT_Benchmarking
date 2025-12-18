@@ -244,7 +244,7 @@ def main(
     n_reps: int = 1000,
     top_p: float = 0.10,
     hdr_coverage: float = 1.0,
-    control_for_lexical: bool = True,
+    control_for_lexical: bool = False,
     output_dir: str = "hard_vs_random_out",
 ):
     return hard_vs_random_analysis(
