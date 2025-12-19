@@ -8,7 +8,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 MODEL ?= allenai/Olmo-3-1025-7B#Qwen/Qwen2.5-32B-Instruct#Qwen/Qwen2.5-7B-Instruct#mistralai/Ministral-8B-Instruct-2410#meta-llama/Meta-Llama-3-8B-Instruct#google/gemma-7b-it
-MODEL_ID := Qwen2.5-7B#$(firstword $(subst /, ,$(MODEL)))
+MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= gsm8k
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
@@ -237,6 +237,18 @@ mcq_eval: init_dirs # generate box plots
 		--output_path "$(OUTPUT_DIR)/$(MODEL_ID)_mcqa_boxplot.pdf" > $(LOG_DIR)/pmr.log 2> $(LOG_DIR)/pmr.err
 
 
+
+
+gsm8k_eval: init_dirs # generate box plots
+	@echo "Generating Box Plots for $(MODEL_ID) in $(OUTPUT_DIR)"
+	$(PYTHON) -m evaluations.gsm8k_rvu_accuracy --model_answers_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(ALIGNMENT)_$(DATASET_NAME)_answers.json" \
+		--dataset_path "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
+		--model_name "$(MODEL_ID)" \
+		--top_p 0.20 \
+		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/era.log 2> $(LOG_DIR)/era.err
+
+	$(PYTHON) -m utils.plot_mcqa_results --csv_path "$(OUTPUT_DIR)/$(MODEL_ID)_hard_vs_random_summary.csv" \
+		--output_path "$(OUTPUT_DIR)/$(MODEL_ID)_mcqa_boxplot.pdf" > $(LOG_DIR)/pmr.log 2> $(LOG_DIR)/pmr.err
 
 
 sensitivity_eval: init_dirs
