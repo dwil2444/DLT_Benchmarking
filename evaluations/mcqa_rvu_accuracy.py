@@ -130,7 +130,7 @@ def hard_vs_random_analysis(
     perf_metric="accuracy",
     top_p=0.10,
     n_reps=1000,
-    hdr_coverage=0.38,
+    hdr_coverage=1.0,
     control_for_lexical=True,
     output_dir="hard_vs_random_out",
     seed=0,
