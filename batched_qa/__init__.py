@@ -3,12 +3,14 @@ from qa.base_prompter import BasePrompter
 from batched_qa.supergpqaprompter import SuperGPQAPrompter
 from batched_qa.gsm8kprompter import GSM8KPrompter
 from batched_qa.mmlu_prompter import MMLUPrompter
+from batched_qa.bbhprompter import BBHPrompter
 
 
 PROMPTER_REGISTRY: dict[str, Type[BasePrompter]] = {
     "supergpqa": SuperGPQAPrompter,
     "gsm8k": GSM8KPrompter,
     "mmlu": MMLUPrompter,
+    "bbh": BBHPrompter,
 }
 
 
