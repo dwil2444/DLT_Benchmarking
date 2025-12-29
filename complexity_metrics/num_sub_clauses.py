@@ -1,21 +1,21 @@
-import spacy
+from complexity_metrics import get_nlp
 from utils.logger import CustomLogger
 logger = CustomLogger(__name__)
 
 
-nlp = spacy.load("en_core_web_sm")
-
-
-def count_subordinate_clauses(text: str) -> int:
+def count_subordinate_clauses(text: str, lang: str = "en") -> int:
     """
     Count the number of subordinate clauses in a sentence using dependency labels.
 
     Args:
         text (str): Input sentence.
+        lang (str): Language code for spaCy parser ("en", "fr", "de", "it").
+                    Defaults to "en".
 
     Returns:
         int: Number of subordinate clauses detected.
     """
+    nlp = get_nlp(lang)
     doc = nlp(text)
     count = 0
 

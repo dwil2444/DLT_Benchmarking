@@ -1,21 +1,26 @@
-import spacy
-
-nlp = spacy.load("en_core_web_sm")
-
-CLAUSE_DEPS = {"ccomp", "xcomp", "advcl", "relcl", "acl", "acl:relcl", "parataxis", "conj", "root"}
+from complexity_metrics import get_nlp
 
 
-def compute_mean_tunit_length(text: str) -> float:
+CLAUSE_DEPS = {
+    "ccomp", "xcomp", "advcl", "relcl", "acl", "acl:relcl",
+    "parataxis", "conj", "root"
+}
+
+
+def compute_mean_tunit_length(text: str, lang: str = "en") -> float:
     """
     Compute the mean length of T-units (approximated as clauses).
     Each T-unit = clause span detected from dependency relations.
 
     Args:
         text (str): Input sentence.
+        lang (str): Language code for spaCy parser ("en", "fr", "de", "it").
+                    Defaults to "en".
 
     Returns:
         float: Mean length of T-units in words. 0.0 if no units.
     """
+    nlp = get_nlp(lang)
     doc = nlp(text)
     tunit_lengths = []
 

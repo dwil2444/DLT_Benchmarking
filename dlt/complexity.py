@@ -8,17 +8,24 @@ from scipy.stats import ttest_ind
 import pandas as pd
 import fire
 import random
-from typing import List
+from typing import List, Dict, Optional
 from utils.logger import CustomLogger
+from complexity_metrics import get_nlp
+
 
 logger = CustomLogger(__name__)
-nlp = spacy.load("en_core_web_sm")
+
 REFERENT_POS = {"NOUN", "PROPN", "NUM", "VERB"}
 
 
-def compute_dlt_complexity_normalized(text: str, 
-                                      full: bool=False,
-                                      agg: str=None):
+
+
+def compute_dlt_complexity_normalized(
+    text: str,
+    full: bool = False,
+    agg: str = None,
+    lang: str = "en",
+):
     """
     Compute normalized DLT complexity for text.
 
@@ -30,27 +37,34 @@ def compute_dlt_complexity_normalized(text: str,
             - "mean": average score across sentences.
             - "max": maximum score across sentences.
             - "sum": sum of scores across sentences.
+        lang (str): Language code for spaCy parser ("en", "fr", "de", "it").
+            Defaults to "en".
 
     Returns:
         dict: complexity values (normalized_storage, normalized_integration, discourse, total).
               If agg != None, values are aggregated accordingly.
     """
+    nlp = get_nlp(lang)
     doc = nlp(text)
 
-    def _compute_for_doc(doc):
-        token_count = len([t for t in doc if t.dep_ != "punct"])
+    def _compute_for_doc(doc_like):
+        token_count = len([t for t in doc_like if t.dep_ != "punct"])
         open_predictions = []
         storage_trace = []
         integration_total = 0
         discourse_total = 0
         referent_count = 0
 
-        for token in doc:
+        for token in doc_like:
             if token.dep_ != "punct":
                 start = min(token.i, token.head.i) + 1
                 end = max(token.i, token.head.i)
-                intervening = doc[start:end]
-                integration_cost = sum(1 for tok in intervening if tok.pos_ in REFERENT_POS) + sum(0.5 for tok in intervening if tok.pos_ == "PRON")
+                intervening = doc_like[start:end]
+
+                integration_cost = (
+                    sum(1 for tok in intervening if tok.pos_ in REFERENT_POS)
+                    + sum(0.5 for tok in intervening if tok.pos_ == "PRON")
+                )
                 integration_total += integration_cost
 
                 is_referent = token.pos_ in REFERENT_POS
@@ -83,11 +97,12 @@ def compute_dlt_complexity_normalized(text: str,
         total = normalized_storage + normalized_integration
         if full:
             total += discourse_total
+
         return {
             "normalized_storage": normalized_storage,
             "normalized_integration": normalized_integration,
             "discourse": discourse_total,
-            "total": total
+            "total": total,
         }
 
     if agg is None:
@@ -97,7 +112,7 @@ def compute_dlt_complexity_normalized(text: str,
         scores = []
         for sent in doc.sents:
             scores.append(_compute_for_doc(sent))
-        # aggregate per field
+
         aggregated = {}
         for key in scores[0].keys():
             vals = [s[key] for s in scores]
@@ -113,15 +128,28 @@ def compute_dlt_complexity_normalized(text: str,
 
 
 def load_questions(filepath: str) -> List[str]:
-    with open(filepath, 'r') as f:
+    with open(filepath, "r") as f:
         data = json.load(f)
     return [entry["question"] for entry in data]
 
 
-def analyze_complexity(correct_path: str,
-                       incorrect_path: str,
-                       control: bool = False,
-                       output_path: str = None) -> None:
+def analyze_complexity(
+    correct_path: str,
+    incorrect_path: str,
+    control: bool = False,
+    output_path: str = None,
+    lang: str = "en",
+) -> None:
+    """
+    Compare DLT complexity between correct/incorrect sets, or run a control split.
+
+    Args:
+        correct_path: JSON file with [{"question": ...}, ...]
+        incorrect_path: JSON file with [{"question": ...}, ...]
+        control: If True, random-split correct set into two groups.
+        output_path: Where to save the PDF plot.
+        lang: Language code ("en", "fr", "de", "it"). Defaults to "en".
+    """
     correct_questions = load_questions(correct_path)
 
     if control:
@@ -129,32 +157,36 @@ def analyze_complexity(correct_path: str,
         mid = len(correct_questions) // 2
         group_a = correct_questions[:mid]
         group_b = correct_questions[mid:]
-        scores_a = [compute_dlt_complexity_normalized(q)['total'] for q in group_a]
-        scores_b = [compute_dlt_complexity_normalized(q)['total'] for q in group_b]
+
+        scores_a = [compute_dlt_complexity_normalized(q, lang=lang)["total"] for q in group_a]
+        scores_b = [compute_dlt_complexity_normalized(q, lang=lang)["total"] for q in group_b]
 
         df = pd.DataFrame({
             "score": scores_a + scores_b,
-            "set": ["Group A"] * len(scores_a) + ["Group B"] * len(scores_b)
+            "set": ["Group A"] * len(scores_a) + ["Group B"] * len(scores_b),
         })
 
         t_stat, p_val = ttest_ind(scores_a, scores_b, equal_var=False)
         logger.info("=== DLT Complexity Control Test (Random Split) ===")
         logger.info(f"Mean (Group A): {sum(scores_a) / len(scores_a):.2f}")
         logger.info(f"Mean (Group B): {sum(scores_b) / len(scores_b):.2f}")
+
     else:
         incorrect_questions = load_questions(incorrect_path)
-        correct_scores = [compute_dlt_complexity_normalized(q)['total'] for q in correct_questions]
-        incorrect_scores = [compute_dlt_complexity_normalized(q)['total'] for q in incorrect_questions]
+
+        correct_scores = [compute_dlt_complexity_normalized(q, lang=lang)["total"] for q in correct_questions]
+        incorrect_scores = [compute_dlt_complexity_normalized(q, lang=lang)["total"] for q in incorrect_questions]
 
         df = pd.DataFrame({
             "score": correct_scores + incorrect_scores,
-            "set": ["correct"] * len(correct_scores) + ["incorrect"] * len(incorrect_scores)
+            "set": ["correct"] * len(correct_scores) + ["incorrect"] * len(incorrect_scores),
         })
 
         t_stat, p_val = ttest_ind(correct_scores, incorrect_scores, equal_var=False)
         incorrect = sum(incorrect_scores) / len(incorrect_scores)
         correct = sum(correct_scores) / len(correct_scores)
         delta = incorrect - correct
+
         logger.info("=== DLT Complexity Comparison ===")
         logger.info(f"Mean (correct):   {correct:.2f}")
         logger.info(f"Mean (incorrect): {incorrect:.2f}")
@@ -170,15 +202,16 @@ def analyze_complexity(correct_path: str,
     plt.figure(figsize=(8, 5))
     sns.boxplot(data=df, x="set", y="score", hue="set", palette="Set2", width=0.5, legend=False)
     sns.stripplot(data=df, x="set", y="score", color="black", size=2, jitter=True, alpha=0.3)
+
     mode = "Control" if control else "Model Outcome"
-    plt.title(f"DLT Complexity by {mode}\nT = {t_stat:.2f}, p = {p_val:.4f}", fontsize=16)
+    plt.title(f"DLT Complexity by {mode} ({lang})\nT = {t_stat:.2f}, p = {p_val:.4f}", fontsize=16)
     plt.xlabel("Set", fontsize=20)
     plt.ylabel("DLT Complexity Score", fontsize=20)
-    plt.grid(True, linestyle='--', alpha=0.5)
+    plt.grid(True, linestyle="--", alpha=0.5)
     plt.tight_layout()
 
     save_path = output_path if output_path else "dlt_complexity_comparison.pdf"
-    plt.savefig(save_path, format='pdf')
+    plt.savefig(save_path, format="pdf")
     plt.close()
 
 

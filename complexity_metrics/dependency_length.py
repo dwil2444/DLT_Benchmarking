@@ -1,21 +1,21 @@
-import spacy
+from complexity_metrics import get_nlp
 from utils.logger import CustomLogger
 logger = CustomLogger(__name__)
 
 
-nlp = spacy.load("en_core_web_sm")
-
-
-def compute_mean_dependency_length(text: str) -> float:
+def compute_mean_dependency_length(text: str, lang: str = "en") -> float:
     """
     Compute the mean dependency length (MDL) of a sentence.
     
     Args:
         text (str): Input sentence.
+        lang (str): Language code for spaCy parser ("en", "fr", "de", "it").
+                    Defaults to "en".
     
     Returns:
         float: Mean dependency length. 0.0 if no dependencies.
     """
+    nlp = get_nlp(lang)
     doc = nlp(text)
     dep_lengths = []
 
