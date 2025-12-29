@@ -66,6 +66,10 @@ benchmark: init_dirs
 	exit
 
 
+multisim_results:
+	$(PYTHON) -m evaluations.multisim_results_breakdown  --csv_path "outputs/multisim_metrics_correlation.csv" \
+
+
 compute_CEFR_complexities_cg:
 	$(PYTHON) -m evaluations.CEFR_complexity_metric_eval.compute_complexity_scores \
 	--infile_path "evaluations/CEFR_complexity_metric_eval/combined_filtered_CEFR_sentences.json" \
