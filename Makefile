@@ -9,7 +9,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 MODEL ?= Qwen/Qwen2.5-7B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= gsm8k
+DATASET_NAME ?= multisim
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
@@ -64,6 +64,12 @@ benchmark: init_dirs
 		--split "validation" > $(LOG_DIR)/all.log 2> $(LOG_DIR)/all.err
 		
 	exit
+
+benchmark_plots_only:
+	$(PYTHON) -m evaluations.benchmark_plotting_only --input_csv "$(OUTPUT_DIR)/$(DATASET_NAME)_metrics_correlation.csv" \
+	--delta_output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_metrics_correlation_deltas.pdf" \
+	--correlation_output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_metrics_correlation.pdf" \
+	--dataset_name $(DATASET_NAME)
 
 
 multisim_results:

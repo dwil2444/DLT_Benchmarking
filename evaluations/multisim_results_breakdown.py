@@ -63,7 +63,11 @@ def get_scores_by_language(csv_path:str):
 
     for lang in lang_dict.keys():
 
-        df = pd.DataFrame(lang_dict[lang])
+        df_old = pd.DataFrame(lang_dict[lang])
+        df = df_old.rename(columns={"dlt_core" : "LACE_core", 
+                                "dlt_full" : "LACE_full",
+                                "Δ dlt_core" : "Δ LACE_core",
+                                "Δ dlt_full" : "Δ LACE_full"})
 
         plot_positive_deltas(df, "outputs/multisim_" + lang + "_positive_deltas_results_breakdown.pdf", "MultiSim - " + lang_map[lang])
         plot_correlations(df, "outputs/multisim_" + lang + "_correlations_results_breakdown.pdf", "MultiSim - " + lang_map[lang])
