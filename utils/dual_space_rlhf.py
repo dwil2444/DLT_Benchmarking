@@ -86,8 +86,8 @@ def plot_dual_space(
     # ----------------------------------------------------
     metrics = ["dlt_core", "dlt_full"]
     titles = {
-        "dlt_core": "DLT-Core",
-        "dlt_full": "DLT-Full",
+        "dlt_core": "LACE-Core",
+        "dlt_full": "LACE-Full",
     }
 
     sns.set(style="whitegrid", context="paper", font_scale=1.2)
