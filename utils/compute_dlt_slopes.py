@@ -2,6 +2,11 @@
 """
 Compute slopes/intercepts for Base vs Instruct on syntactic metrics,
 AND generate slope plots (same style as HDR script) BUT WITHOUT HDR FILTERING.
+
+Update (DLT → LACE renaming):
+- By default, this script only renames labels/titles/filenames in plots.
+- Internal columns + computations still use dlt_core / dlt_full.
+- Toggle with --use_lace_names=True/False
 """
 
 import json
@@ -24,6 +29,13 @@ from spacy.lang.en.stop_words import STOP_WORDS
 
 logger = CustomLogger(__name__).logger
 
+# -------------------------
+# Display-name mapping (plot labels only)
+# -------------------------
+DISPLAY_NAME_MAP = {
+    "dlt_core": "lace_core",
+    "dlt_full": "lace_full",
+}
 
 # ------------------------------------------------
 # LOADING
@@ -113,7 +125,9 @@ def compute_slopes_and_plots(
     instruct_json: str,
     model_name: str,
     output_csv: str = "base_instruct_slopes.csv",
-    output_dir: str = "plots_no_hdr"
+    output_dir: str = "plots_no_hdr",
+    use_lace_names: bool = True,
+    rename_metrics_in_csv: bool = False,  # optional: also rename "metric" column in the slope CSV
 ):
 
     # -----------------------------
@@ -179,9 +193,13 @@ def compute_slopes_and_plots(
         })
 
     out_df = pd.DataFrame(out_rows)
+
+    # Optional: rename metrics inside CSV too
+    if rename_metrics_in_csv and use_lace_names:
+        out_df["metric"] = out_df["metric"].replace(DISPLAY_NAME_MAP)
+
     out_df.to_csv(output_csv, index=False)
     logger.info(f"[✓] Saved slope summary → {output_csv}")
-
 
     # -----------------------------
     # PLOTTING (NO HDR)
@@ -189,20 +207,30 @@ def compute_slopes_and_plots(
     out_dir = Path(output_dir)
     out_dir.mkdir(exist_ok=True)
 
-    def make_plot(metric_name, save_name):
+    def display_name(metric: str) -> str:
+        return DISPLAY_NAME_MAP.get(metric, metric) if use_lace_names else metric
+
+    def out_filename(metric: str) -> str:
+        # keep filenames aligned with what you show
+        shown = display_name(metric)
+        return f"{shown}.pdf"
+
+    def make_plot(metric_name: str, save_name: str = None):
+        shown_metric = display_name(metric_name)
+        save_name = save_name or out_filename(metric_name)
 
         plt.figure(figsize=(6, 4))
 
         sns.regplot(
             data=df,
-            x=metric_name,
+            x=metric_name,                 # internal df column name
             y="surprisal_base",
             scatter_kws={"alpha": 0.4, "color": "C0"},
             line_kws={"color": "C0"},
         )
         sns.regplot(
             data=df,
-            x=metric_name,
+            x=metric_name,                 # internal df column name
             y="surprisal_instruct",
             scatter_kws={"alpha": 0.4, "color": "C1"},
             line_kws={"color": "C1"},
@@ -216,8 +244,8 @@ def compute_slopes_and_plots(
         plt.text(0.02, 0.90, f"Instruct slope = {i_slope:.4f}",
                  transform=plt.gca().transAxes, fontsize=12, color="C1", va="top")
 
-        plt.title(f"Slope Comparison — {metric_name}")
-        plt.xlabel(metric_name)
+        plt.title(f"Slope Comparison — {shown_metric}")
+        plt.xlabel(shown_metric)
         plt.ylabel("surprisal")
 
         out = out_dir / save_name
@@ -226,9 +254,9 @@ def compute_slopes_and_plots(
         plt.close()
         logger.info(f"[✓] Saved {out.name}")
 
-    # Make individual plots
-    make_plot("dlt_core", "dlt_core.pdf")
-    make_plot("dlt_full", "dlt_full.pdf")
+    # Make individual plots (DLT internal; LACE shown if enabled)
+    make_plot("dlt_core")
+    make_plot("dlt_full")
 
     # -----------------------------
     # SIDE-BY-SIDE
@@ -236,6 +264,7 @@ def compute_slopes_and_plots(
     fig, axes = plt.subplots(1, 2, figsize=(12, 4))
 
     for ax, metric in zip(axes, ["dlt_core", "dlt_full"]):
+        shown_metric = display_name(metric)
 
         sns.regplot(
             data=df,
@@ -262,18 +291,20 @@ def compute_slopes_and_plots(
         ax.text(0.02, 0.90, f"Instruct slope = {i_slope:.4f}",
                 transform=ax.transAxes, fontsize=12, color="C1", va="top")
 
-        ax.set_title(f"Slope Comparison — {metric}")
-        ax.set_xlabel(metric)
+        ax.set_title(f"Slope Comparison — {shown_metric}")
+        ax.set_xlabel(shown_metric)
         ax.set_ylabel("surprisal")
         ax.legend([], [], frameon=False)
 
     plt.tight_layout()
-    out = out_dir / "dlt_side_by_side.pdf"
+    side_by_side_name = "lace_side_by_side.pdf" if use_lace_names else "dlt_side_by_side.pdf"
+    out = out_dir / side_by_side_name
     plt.savefig(out, transparent=True)
     plt.close()
 
     logger.info(f"[✓] Saved {out.name}")
     logger.info("Done.")
+
 
 if __name__ == "__main__":
     Fire(compute_slopes_and_plots)

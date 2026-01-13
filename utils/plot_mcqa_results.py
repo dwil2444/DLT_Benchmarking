@@ -9,6 +9,11 @@ NOTE:
 This script uses mean +/- std to emulate box widths where full bootstrap
 samples are not available. If full bootstrap distributions are supplied
 instead, we can upgrade this to a true seaborn.boxplot().
+
+Update (DLT → LACE renaming):
+- By default, this script *only* renames labels in the plot (and dist_df),
+  leaving the CSV + stats untouched.
+- Toggle with --use_lace_names=True/False
 """
 
 import pandas as pd
@@ -21,6 +26,14 @@ import numpy as np
 
 from utils.logger import CustomLogger
 logger = CustomLogger(__name__)
+
+# -------------------------
+# Display-name mapping (plot labels only)
+# -------------------------
+DISPLAY_NAME_MAP = {
+    "dlt_core": "lace_core",
+    "dlt_full": "lace_full",
+}
 
 
 def extract_model_name(csv_path: Path) -> str:
@@ -44,8 +57,11 @@ def detect_p_column(df: pd.DataFrame) -> str:
     return None
 
 
-def plot_mcqa_boxplot_pdf(csv_path: str, 
-                          output_path: str = None):
+def plot_mcqa_boxplot_pdf(
+    csv_path: str,
+    output_path: str = None,
+    use_lace_names: bool = True,
+):
     csv_path = Path(csv_path)
     if not csv_path.exists():
         raise FileNotFoundError(f"CSV not found: {csv_path}")
@@ -69,7 +85,7 @@ def plot_mcqa_boxplot_pdf(csv_path: str,
         {True: "Significant", False: "Not Significant"}
     )
 
-    # Log the table
+    # Log the table (keeps original metric names; plot-only renaming happens later)
     table = tabulate(df, headers="keys", tablefmt="github", floatfmt=".4f")
     logger.info("\n=== Summary Data ===\n" + table)
 
@@ -78,8 +94,10 @@ def plot_mcqa_boxplot_pdf(csv_path: str,
     # -------------------------
     # SORT METRICS (fixed order)
     # -------------------------
-    metric_order = ["dlt_core", "dlt_full", "tunit_len", "mdl", "length", "sub_clause"]
-    df["complexity_metric"] = pd.Categorical(df["complexity_metric"], categories=metric_order, ordered=True)
+    base_metric_order = ["dlt_core", "dlt_full", "tunit_len", "mdl", "length", "sub_clause"]
+    df["complexity_metric"] = pd.Categorical(
+        df["complexity_metric"], categories=base_metric_order, ordered=True
+    )
     df = df.sort_values("complexity_metric").reset_index(drop=True)
 
     # -------------------------
@@ -92,21 +110,33 @@ def plot_mcqa_boxplot_pdf(csv_path: str,
         samples = np.random.normal(
             loc=row["delta_mean"],
             scale=row["delta_std"],
-            size=samples_per_metric
+            size=samples_per_metric,
         )
         for s in samples:
-            rows.append({
-                "metric": row["complexity_metric"],
-                "delta_sample": s,
-                "significant_label": row["significant_label"],
-            })
+            rows.append(
+                {
+                    "metric": row["complexity_metric"],
+                    "delta_sample": s,
+                    "significant_label": row["significant_label"],
+                }
+            )
     dist_df = pd.DataFrame(rows)
+
+    # -------------------------
+    # Apply DLT → LACE renaming ONLY in dist_df (i.e., only plot labels)
+    # -------------------------
+    if use_lace_names:
+        dist_df["metric"] = dist_df["metric"].replace(DISPLAY_NAME_MAP)
+        metric_order = ["lace_core", "lace_full", "tunit_len", "mdl", "length", "sub_clause"]
+    else:
+        metric_order = base_metric_order
+
+    dist_df["metric"] = pd.Categorical(dist_df["metric"], categories=metric_order, ordered=True)
 
     # -------------------------
     # FIGURE SETUP
     # -------------------------
     sns.set_theme(style="whitegrid")
-
     fig, ax = plt.subplots(figsize=(10, 5), dpi=300)
 
     palette = {
@@ -125,7 +155,7 @@ def plot_mcqa_boxplot_pdf(csv_path: str,
         palette=palette,
         fliersize=1.5,
         linewidth=1.2,
-        ax=ax
+        ax=ax,
     )
 
     # -------------------------
@@ -134,7 +164,7 @@ def plot_mcqa_boxplot_pdf(csv_path: str,
     ax.set_title(
         f"MCQA Syntactic Sensitivity by Metric (Boxplot): {model_name}",
         fontsize=15,
-        fontweight="bold"
+        fontweight="bold",
     )
     ax.set_xlabel("Syntactic Metric", fontsize=12)
     ax.set_ylabel("Δ Accuracy (random − hard)", fontsize=12)
@@ -164,8 +194,12 @@ def plot_mcqa_boxplot_pdf(csv_path: str,
     return ax
 
 
-def main(csv_path: str, output_path: str = None):
-    return plot_mcqa_boxplot_pdf(csv_path, output_path)
+def main(csv_path: str, output_path: str = None, use_lace_names: bool = True):
+    return plot_mcqa_boxplot_pdf(
+        csv_path=csv_path,
+        output_path=output_path,
+        use_lace_names=use_lace_names,
+    )
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 import json
 import os
 from pathlib import Path
-from typing import List, Dict, Any, Union
+from typing import Dict, Any, Union
 
 import numpy as np
 import pandas as pd
@@ -17,11 +17,28 @@ from utils.logger import CustomLogger
 
 logger = CustomLogger(__name__)
 
+# -------------------------
+# Optional display-name mapping for plot strings
+# (This script doesn't directly plot dlt_core/dlt_full, but you may reference
+# "DLT" in titles/filenames and want it to appear as "LACE".)
+# -------------------------
+DISPLAY_TITLE_MAP = {
+    "DLT": "LACE",
+    "dlt": "lace",
+}
+
+def apply_display_renames(s: str, use_lace_names: bool) -> str:
+    if not use_lace_names or not isinstance(s, str):
+        return s
+    # simple token replacement; keeps everything else unchanged
+    for k, v in DISPLAY_TITLE_MAP.items():
+        s = s.replace(k, v)
+    return s
+
 
 # -----------------------
 # Data loading utilities
 # -----------------------
-
 def load_surprisal_records(path: Union[str, Path]) -> Dict[str, Dict[str, Any]]:
     """
     Load JSON or JSONL and return a dict keyed by ID for fast pairing.
@@ -43,7 +60,6 @@ def load_surprisal_records(path: Union[str, Path]) -> Dict[str, Dict[str, Any]]:
 # -----------------------
 # Plotting + Stats (paired only)
 # -----------------------
-
 def plot_surprisal_distributions(
     base_json: str,
     instruct_json: str,
@@ -51,10 +67,15 @@ def plot_surprisal_distributions(
     plot_filename: str = "surprisal_distributions.pdf",
     stats_filename: str = "surprisal_stats.csv",
     palette: str = "deep",
+    use_lace_names: bool = True,
 ):
     """
     Compare surprisals for base vs instruct models **only on valid pairs**:
         - both must have non-empty responses
+
+    Note:
+      This script doesn't compute DLT/LACE metrics directly, but we still support
+      LACE naming in plot titles/filenames if you want consistency across figures.
     """
 
     os.makedirs(output_dir, exist_ok=True)
@@ -116,12 +137,19 @@ def plot_surprisal_distributions(
         fill=True, common_norm=False, linewidth=2, alpha=0.25
     )
 
-    plt.title("Paired Surprisal Distribution (Valid Responses Only)", fontsize=14, fontweight="bold")
+    title = "Paired Surprisal Distribution (Valid Responses Only)"
+    title = apply_display_renames(title, use_lace_names)
+
+    plt.title(title, fontsize=14, fontweight="bold")
     plt.xlabel("Surprisal", fontsize=12)
     plt.ylabel("Density", fontsize=12)
     plt.grid(alpha=0.3)
 
-    plot_path = Path(output_dir) / plot_filename
+    # If you want filename consistency, optionally rewrite filenames too
+    plot_filename_final = apply_display_renames(plot_filename, use_lace_names)
+    stats_filename_final = apply_display_renames(stats_filename, use_lace_names)
+
+    plot_path = Path(output_dir) / plot_filename_final
     plt.savefig(plot_path, format="pdf", bbox_inches="tight", transparent=True)
     plt.close()
 
@@ -143,7 +171,7 @@ def plot_surprisal_distributions(
         })
 
     stats_df = pd.DataFrame(stats_rows)
-    stats_path = Path(output_dir) / stats_filename
+    stats_path = Path(output_dir) / stats_filename_final
     stats_df.to_csv(stats_path, index=False)
     logger.info(f"[✓] Saved surprisal stats to {stats_path}")
 
@@ -160,7 +188,6 @@ def plot_surprisal_distributions(
 # -----------------------
 # CLI entrypoint
 # -----------------------
-
 def main(
     base_json: str,
     instruct_json: str,
@@ -168,6 +195,7 @@ def main(
     plot_filename: str = "surprisal_distributions.pdf",
     stats_filename: str = "surprisal_stats.csv",
     palette: str = "deep",
+    use_lace_names: bool = True,
 ):
     return plot_surprisal_distributions(
         base_json=base_json,
@@ -176,6 +204,7 @@ def main(
         plot_filename=plot_filename,
         stats_filename=stats_filename,
         palette=palette,
+        use_lace_names=use_lace_names,
     )
 
 
