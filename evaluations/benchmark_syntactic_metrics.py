@@ -9,6 +9,7 @@ from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
+from evaluations.test_asset_ann import load_asset_ann
 from utils.logger import CustomLogger
 
 logger = CustomLogger(__name__)
@@ -122,8 +123,14 @@ def benchmark_dataset(
     For MultiSim, uses per-example language from the loader (example["lang"])
     to compute DLT in the appropriate language.
     """
-    dataset = load_hf_dataset(dataset_name, split=split, limit=limit)
     records = []
+
+    if dataset_name == "asset_ann":
+        dataset = load_asset_ann()
+
+    else:
+        dataset = load_hf_dataset(dataset_name, split=split, limit=limit)
+
     logger.info(f"Processing {dataset_name}:{split} with {len(dataset)} examples...")
 
     is_multisim = (dataset_name.lower() == "multisim")
