@@ -9,7 +9,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 MODEL ?= Qwen/Qwen2.5-7B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= multisim
+DATASET_NAME ?= asset_ann
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
@@ -282,7 +282,7 @@ sensitivity_eval: init_dirs
 
 dual_space_plots_base_vs_instruct:
 	@echo "Generating Dual Space Plots for Base vs Instruct Models: $(MODEL_ID)"
-	$(PYTHON) -m utils.dual_space_rlhf --dir_path $(OUTPUT_DIR) \
+	$(PYTHON) -m utils.dual_space_rlhf --dir_path $(OUTPUT_DIR)/$(DATASET_NAME)_dual_space \
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_dual_space_base_instruct.pdf" > $(LOG_DIR)/dspbi.log 2> $(LOG_DIR)/dspbi.err
 
 
