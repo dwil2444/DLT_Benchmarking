@@ -235,6 +235,7 @@ def _build_summary_df(model) -> pd.DataFrame:
 def fit_hierarchical_length_control(
     input_path: str,
     df_output_dir: str,
+    lr_stats_dir:str,
     model_id: str,
     dataset:str,
     model_name: Optional[str] = None,
@@ -309,6 +310,10 @@ def fit_hierarchical_length_control(
             "Full model does not add any degrees of freedom beyond the baseline model."
         )
     p_value = float(chi2.sf(lr_stat, df_diff))
+
+    with open(lr_stats_dir + f"/{model_id}_{dataset}_{metric}.json", 'w') as lr_stat_outfile:
+        lr_str = json.dumps({"model": model_id, "dataset": dataset, "lace_metric": metric, "lr_stat": lr_stat})
+        lr_stat_outfile.write(lr_str)
 
     logger.info("\n=== Baseline Logistic Regression Results ===")
     logger.info(baseline_summary_df.to_string())

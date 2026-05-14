@@ -1,0 +1,129 @@
+import csv
+import fire
+import json
+import os
+from collections import defaultdict
+
+def combine_coef_files(dir_name:str, outfile_path:str):
+
+    file_paths = []
+    
+    for root, dirs, files in os.walk(dir_name):
+
+        for file_path in files:
+
+            if "coefficient_data.csv" in file_path:
+                file_paths.append(file_path)
+
+    rows = []
+    
+    for file_path in file_paths:
+
+        file_path = dir_name + "/" + file_path
+
+        with open(file_path, 'r', newline='') as f:
+
+            reader = csv.reader(f)
+            rows_temp = []
+
+            for row in reader:
+                rows_temp.append(row)
+
+            if rows == []: #if the list is empty, add the header names first and then the rest of the info
+                rows += rows_temp
+            
+            else:
+                rows.append(rows_temp[1]) #get only the info row
+
+    with open(outfile_path, 'w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerows(rows)
+
+
+def combine_lr_stat_files(dir_name:str, outfile_path:str):
+
+    file_paths = []
+    
+    for root, dirs, files in os.walk(dir_name):
+
+        for file_path in files:
+
+            file_paths.append(dir_name + "/" + file_path)
+    
+    datasets= []
+    models = []
+    file_dicts = []
+
+    for file_path in file_paths:
+
+        with open(file_path, 'r') as f:
+
+            file_dict = json.loads(f.read())
+            file_dicts.append(file_dict)
+
+            dataset = file_dict["dataset"]
+            lace_metric = file_dict["lace_metric"]
+
+            datasets.append(f"{dataset}_{lace_metric}")
+            models.append(file_dict["model"])
+
+    datasets = list(set(datasets)) #remove duplicates
+    models = list(set(models)) #remove duplicates
+
+    first_row = ["Model"] + datasets
+
+    model_rows = {}
+
+    for model in models:
+
+        for file_dict in file_dicts:
+
+            if file_dict["model"] != model:
+                continue
+
+            if model not in model_rows.keys():
+                model_rows[model] = [model] + [None for _ in datasets]
+
+            dataset = file_dict["dataset"]
+            lace_metric = file_dict["lace_metric"]
+            lr_stat = file_dict["lr_stat"]
+
+            dataset_full_name = f"{dataset}_{lace_metric}"
+
+            idx = first_row.index(dataset_full_name) #get the index of the dataset + LACE metric we're using
+            model_rows[model][idx] = lr_stat 
+    
+    with open(outfile_path, 'w', newline='') as f:
+
+        writer = csv.writer(f)
+        writer.writerow(first_row)
+
+        for r in model_rows.values():
+            writer.writerow(r)
+
+
+
+
+                
+
+    
+    
+
+
+
+    
+
+
+
+def main(file_type:str, dir_name:str, outfile_path:str):
+
+    if file_type == "coefficient":
+        combine_coef_files(dir_name, outfile_path)
+
+    elif file_type == "lr_stat":
+        combine_lr_stat_files(dir_name, outfile_path)
+
+
+
+if __name__ == "__main__":
+    fire.Fire(main)

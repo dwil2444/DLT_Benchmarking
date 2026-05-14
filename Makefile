@@ -7,7 +7,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= mistralai/Ministral-8B-Instruct-2410
+MODEL ?= Qwen
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= sciqa
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
@@ -290,23 +290,34 @@ model_dataset_lrt_analysis:
 	$(PYTHON) -m evaluations.hierarchical_length_control \
 	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
 	--df_output_dir "outputs/$(DATASET_NAME)_lrt_results" \
+	--lr_stats_dir "outputs/lr_stats" \
 	--model_id $(MODEL_ID) \
 	--dataset $(DATASET_NAME) \
 	--model_name $(MODEL) \
-	--lace_metric "lace_core" \
+	--lace_metric "lace_full" \
 	--is_freeform True
 	
 
 
-plot_aggregated_coefficients:
+plot_lrt:
 
-	$(PYTHON) -m utils.combine_coef_files \
+	$(PYTHON) -m utils.combine_lrt_files \
+	--file_type "coefficient" \
 	--dir_name "outputs/sciqa_lrt_results" \
 	--outfile_path "outputs/coefficient_data.csv"
+
+	$(PYTHON) -m utils.combine_lrt_files \
+	--file_type "lr_stat" \
+	--dir_name "outputs/lr_stats" \
+	--outfile_path "outputs/lr_statistics_data.csv"
 
 	$(PYTHON) -m utils.coef_plots \
 	--csv_path outputs/coefficient_data.csv \
 	--output_dir outputs
+
+	$(PYTHON) -m utils.lrt_plot \
+	--csv_path outputs/lr_statistics_data.csv \
+	--output_name outputs/lrt_plot.pdf
 
 
 
