@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import json
 import re
+import os
+import csv
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
@@ -232,6 +234,9 @@ def _build_summary_df(model) -> pd.DataFrame:
 
 def fit_hierarchical_length_control(
     input_path: str,
+    df_output_dir: str,
+    model_id: str,
+    dataset:str,
     model_name: Optional[str] = None,
     lang: str = "en",
     df_output_path: Optional[str] = None,
@@ -250,10 +255,16 @@ def fit_hierarchical_length_control(
     )
     _validate_regression_inputs(df, lace_metric)
 
-    if df_output_path:
-        Path(df_output_path).parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(df_output_path, index=False)
-        logger.info(f"Saved feature dataframe to {df_output_path}")
+    if not os.path.isdir(df_output_dir): #create the directory if it doesn't exist yet
+        os.mkdir(df_output_dir)
+
+    df_output_path = df_output_dir + "/" + "_".join([model_id, lace_metric, "df.csv"])
+
+    Path(df_output_path).parent.mkdir(parents=True, exist_ok=True)
+    
+    df.to_csv(df_output_path, index=False)
+    logger.info(f"Saved feature dataframe to {df_output_path}")
+
 
     logger.info(f"Loaded {len(df)} records for hierarchical regression.")
 
@@ -268,6 +279,28 @@ def fit_hierarchical_length_control(
 
     baseline_summary_df = _build_summary_df(baseline_model)
     full_summary_df = _build_summary_df(full_model)
+
+    full_summary_dict = pd.DataFrame.to_dict(full_summary_df)
+    row_1 = ["Model", "Dataset", "Metric", "Coefficient", "Significant"]
+    
+    if lace_metric == "lace_full":
+        metric = "Full"
+    elif lace_metric == "lace_core":
+        metric = "Core"
+    else:
+        raise ValueError(f"Invalid LACE metric name: {lace_metric}")
+
+    
+    coef = full_summary_dict["coefficient"][lace_metric]
+    significant = full_summary_dict["p_value"][lace_metric] < 0.05
+
+    row_2 = [model_id, dataset, metric, coef, significant]
+
+    coef_csv_path = df_output_path.replace("df.csv", "coefficient_data.csv")
+
+    with open(coef_csv_path, 'w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerows([row_1, row_2])
 
     lr_stat = -2.0 * (baseline_model.llf - full_model.llf)
     df_diff = int(full_model.df_model - baseline_model.df_model)

@@ -1,0 +1,7 @@
+Model,Dataset,Metric,Coefficient,Significant
+Qwen,sciqa,Core,-0.2541106761804618,True
+mistralai,sciqa,Core,-0.24556248088030638,True
+meta-llama,sciqa,Full,-0.23465869241235798,True
+meta-llama,sciqa,Core,-0.5607715678094464,True
+mistralai,sciqa,Full,-0.11078222509480161,True
+Qwen,sciqa,Full,-0.08393766218030728,True

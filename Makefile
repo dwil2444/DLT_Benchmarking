@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= Qwen/Qwen2.5-7B-Instruct
+MODEL ?= mistralai/Ministral-8B-Instruct-2410
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= asset_ann
+DATASET_NAME ?= sciqa
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
@@ -284,6 +284,30 @@ dual_space_plots_base_vs_instruct:
 	@echo "Generating Dual Space Plots for Base vs Instruct Models: $(MODEL_ID)"
 	$(PYTHON) -m utils.dual_space_rlhf --dir_path $(OUTPUT_DIR)/$(DATASET_NAME)_dual_space \
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_dual_space_base_instruct.pdf" > $(LOG_DIR)/dspbi.log 2> $(LOG_DIR)/dspbi.err
+
+
+model_dataset_lrt_analysis:
+	$(PYTHON) -m evaluations.hierarchical_length_control \
+	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
+	--df_output_dir "outputs/$(DATASET_NAME)_lrt_results" \
+	--model_id $(MODEL_ID) \
+	--dataset $(DATASET_NAME) \
+	--model_name $(MODEL) \
+	--lace_metric "lace_core" \
+	--is_freeform True
+	
+
+
+plot_aggregated_coefficients:
+
+	$(PYTHON) -m utils.combine_coef_files \
+	--dir_name "outputs/sciqa_lrt_results" \
+	--outfile_path "outputs/coefficient_data.csv"
+
+	$(PYTHON) -m utils.coef_plots \
+	--csv_path outputs/coefficient_data.csv \
+	--output_dir outputs
+
 
 
 analysis_pipeline: surprisal_complexity_tradeoff
