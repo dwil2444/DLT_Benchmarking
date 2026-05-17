@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+Qwen,sciqa,Core,-0.2534578643662631,True

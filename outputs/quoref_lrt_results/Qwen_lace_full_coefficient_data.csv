@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+Qwen,quoref,Full,-0.08893745207728161,True

@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= mistralai/Mistral-7B-Instruct-v0.3
+MODEL ?= meta-llama/Meta-Llama-3-8B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= sciqa
+DATASET_NAME ?= supergpqa
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 

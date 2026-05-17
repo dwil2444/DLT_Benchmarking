@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+mistralai,quoref,Core,-0.36952403897013614,True

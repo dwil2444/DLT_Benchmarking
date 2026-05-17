@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+allenai,sciqa,Full,-0.14369738179099406,True
