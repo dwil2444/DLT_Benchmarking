@@ -7,7 +7,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= allenai/OLMo-3-7B-Instruct
+MODEL ?= mistralai/Mistral-7B-Instruct-v0.3
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= sciqa
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
@@ -294,7 +294,7 @@ model_dataset_lrt_analysis:
 	--model_id $(MODEL_ID) \
 	--dataset $(DATASET_NAME) \
 	--model_name $(MODEL) \
-	--lace_metric "lace_full" \
+	--lace_metric "lace_core" \
 	--is_freeform True
 	
 
