@@ -31,17 +31,17 @@ def generate_lrt_plot(csv_path="lr_statistics_data.csv", output_name="lrt_plot.p
     palette = {"Core": "#4C72B0", "Full": "#C44E52"} 
 
     # --- 3. Plotting ---
-    # Increased 'aspect' to 1.1 to fix x-label overlapping
+    # Increased 'aspect' to 1.2 to fix x-label overlapping
     g = sns.catplot(
         data=df_long, kind="bar", x="Dataset", y="LR", hue="Method",
         col="Model", palette=palette, alpha=0.9, edgecolor="black",
-        linewidth=0.8, height=4, aspect=1.1, sharey=False, legend=False ,
+        linewidth=0.8, height=4, aspect=1.2, sharey=False, legend=False ,
     )
 
     # --- 4. Customization & Reference Lines ---
     threshold_value = 3.84
     for ax in g.axes.flat:
-        ax.set_ylim(0, 5)
+        ax.set_ylim(0, 120)
         ax.set_facecolor("none")
         ax.axhline(threshold_value, ls='--', color='#d62728', linewidth=1.5, zorder=3)
         ax.set_title(ax.get_title().replace("Model = ", ""), fontweight='bold', fontsize=12)

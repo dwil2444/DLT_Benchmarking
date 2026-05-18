@@ -29,11 +29,16 @@ def combine_coef_files(dir_name:str, outfile_path:str):
             for row in reader:
                 rows_temp.append(row)
 
+            #added this fix because the original files have either "Full" or "Core" as the metric, but this adds LACE in front of them to make it nicer
+            rt0 = rows_temp[0]
+            metric_idx = rt0.index("Metric")
+            rt1 = rows_temp[1]
+            rt1[metric_idx] = f"LACE_{rt1[metric_idx]}"
+
             if rows == []: #if the list is empty, add the header names first and then the rest of the info
-                rows += rows_temp
+                rows.append(rt0)
             
-            else:
-                rows.append(rows_temp[1]) #get only the info row
+            rows.append(rt1) #add the info below the header
 
     with open(outfile_path, 'w', newline='') as f:
         writer = csv.writer(f)

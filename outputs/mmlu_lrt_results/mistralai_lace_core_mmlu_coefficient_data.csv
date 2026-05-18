@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+mistralai,mmlu,Core,-0.23413579715735225,True

@@ -259,7 +259,7 @@ def fit_hierarchical_length_control(
     if not os.path.isdir(df_output_dir): #create the directory if it doesn't exist yet
         os.mkdir(df_output_dir)
 
-    df_output_path = df_output_dir + "/" + "_".join([model_id, lace_metric, "df.csv"])
+    df_output_path = df_output_dir + "/" + "_".join([model_id, lace_metric, dataset, "df.csv"])
 
     Path(df_output_path).parent.mkdir(parents=True, exist_ok=True)
     

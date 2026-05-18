@@ -43,5 +43,28 @@
 # print(type(d))
 
 
-import torch
-print("CUDA:", torch.cuda.is_available())
+# import torch
+# print("CUDA:", torch.cuda.is_available())
+
+
+import os
+
+dataset = "mmlu"
+dir_name = f"outputs/{dataset}_lrt_results"
+
+
+for root, dirs, files in os.walk(dir_name):
+
+    for source_file in files:
+
+        source_file = dir_name + "/" + source_file
+
+        if "df.csv" in source_file:
+            dest_file = source_file.replace("df.csv", f"{dataset}_df.csv")
+
+        elif "coefficient_data.csv" in source_file:
+            dest_file = source_file.replace("coefficient_data.csv", f"{dataset}_coefficient_data.csv")
+
+        os.rename(source_file, dest_file)
+
+        
