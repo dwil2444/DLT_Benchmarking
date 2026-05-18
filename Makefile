@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= allenai/Olmo-3-7B-Instruct
+MODEL ?= Qwen/Qwen2.5-7B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= quoref
+DATASET_NAME ?= gsm8k
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
@@ -289,8 +289,8 @@ dual_space_plots_base_vs_instruct:
 model_dataset_lrt_analysis:
 	$(PYTHON) -m evaluations.hierarchical_length_control \
 	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
-	--df_output_dir "outputs/lrt_results" \
-	--lr_stats_dir "outputs/lr_stats" \
+	--df_output_dir "outputs/gsm8k_lrt_results" \
+	--lr_stats_dir "outputs/gsm8k_lr_stats" \
 	--model_id $(MODEL_ID) \
 	--dataset $(DATASET_NAME) \
 	--model_name $(MODEL) \
@@ -303,21 +303,21 @@ plot_lrt:
 
 	$(PYTHON) -m utils.combine_lrt_files \
 	--file_type "coefficient" \
-	--dir_name "outputs/lrt_results" \
-	--outfile_path "outputs/coefficient_data.csv"
+	--dir_name "outputs/gsm8k_lrt_results" \
+	--outfile_path "outputs/gsm8k_coefficient_data.csv"
 
 	$(PYTHON) -m utils.combine_lrt_files \
 	--file_type "lr_stat" \
-	--dir_name "outputs/lr_stats" \
-	--outfile_path "outputs/lr_statistics_data.csv"
+	--dir_name "outputs/gsm8k_lr_stats" \
+	--outfile_path "outputs/gsm8k_lr_statistics_data.csv"
 
 	$(PYTHON) -m utils.coef_plots \
-	--csv_path outputs/coefficient_data.csv \
+	--csv_path outputs/gsm8k_coefficient_data.csv \
 	--output_dir outputs
 
 	$(PYTHON) -m utils.lrt_plot \
-	--csv_path outputs/lr_statistics_data.csv \
-	--output_name outputs/lrt_plot.pdf
+	--csv_path outputs/gsm8k_lr_statistics_data.csv \
+	--output_name outputs/gsm8k_lrt_plot.pdf
 
 
 
