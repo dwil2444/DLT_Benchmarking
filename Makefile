@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= Qwen/Qwen2.5-7B-Instruct
+MODEL ?= allenai/Olmo-3-7B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= mmlu
+DATASET_NAME ?= quoref
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
@@ -294,7 +294,7 @@ model_dataset_lrt_analysis:
 	--model_id $(MODEL_ID) \
 	--dataset $(DATASET_NAME) \
 	--model_name $(MODEL) \
-	--lace_metric "lace_full" \
+	--lace_metric "lace_core" \
 	--is_freeform True
 	
 

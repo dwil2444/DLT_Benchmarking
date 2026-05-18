@@ -35,7 +35,7 @@ def generate_lrt_plot(csv_path="lr_statistics_data.csv", output_name="lrt_plot.p
     g = sns.catplot(
         data=df_long, kind="bar", x="Dataset", y="LR", hue="Method",
         col="Model", palette=palette, alpha=0.9, edgecolor="black",
-        linewidth=0.8, height=4, aspect=1.2, sharey=False, legend=False ,
+        linewidth=0.8, height=4, aspect=1.4, sharey=False, legend=False ,
     )
 
     # --- 4. Customization & Reference Lines ---

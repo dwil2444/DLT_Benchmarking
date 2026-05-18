@@ -4,9 +4,25 @@ import json
 import os
 from collections import defaultdict
 
+def get_model_and_dataset_map():
+
+    return {
+        "meta-llama": "LLaMA-3-8B",
+        "mistralai": "Mistral-7B",
+        "allenai": "OLMo-3-7B",
+        "Qwen": "Qwen-2.5-7B",
+        "supergpqa": "SuperGPQA",
+        "mmlu": "MMLU",
+        "quoref": "Quoref",
+        "gsm8k": "GSM8K",
+        "sciqa": "SciQA",
+    }
+
+
 def combine_coef_files(dir_name:str, outfile_path:str):
 
     file_paths = []
+    model_dataset_map = get_model_and_dataset_map()
     
     for root, dirs, files in os.walk(dir_name):
 
@@ -35,6 +51,9 @@ def combine_coef_files(dir_name:str, outfile_path:str):
             rt1 = rows_temp[1]
             rt1[metric_idx] = f"LACE_{rt1[metric_idx]}"
 
+            rt1[0] = model_dataset_map[rt1[0]] #reformat the model name
+            rt1[1] = model_dataset_map[rt1[1]] #reformat the dataset name
+
             if rows == []: #if the list is empty, add the header names first and then the rest of the info
                 rows.append(rt0)
             
@@ -48,6 +67,7 @@ def combine_coef_files(dir_name:str, outfile_path:str):
 def combine_lr_stat_files(dir_name:str, outfile_path:str):
 
     file_paths = []
+    model_dataset_map = get_model_and_dataset_map()
     
     for root, dirs, files in os.walk(dir_name):
 
@@ -66,7 +86,7 @@ def combine_lr_stat_files(dir_name:str, outfile_path:str):
             file_dict = json.loads(f.read())
             file_dicts.append(file_dict)
 
-            dataset = file_dict["dataset"]
+            dataset = model_dataset_map[file_dict["dataset"]]
             lace_metric = file_dict["lace_metric"]
 
             datasets.append(f"{dataset}_{lace_metric}")
@@ -87,9 +107,9 @@ def combine_lr_stat_files(dir_name:str, outfile_path:str):
                 continue
 
             if model not in model_rows.keys():
-                model_rows[model] = [model] + [None for _ in datasets]
+                model_rows[model] = [model_dataset_map[model]] + [None for _ in datasets]
 
-            dataset = file_dict["dataset"]
+            dataset = model_dataset_map[file_dict["dataset"]]
             lace_metric = file_dict["lace_metric"]
             lr_stat = file_dict["lr_stat"]
 
