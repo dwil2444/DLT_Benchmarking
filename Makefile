@@ -303,7 +303,7 @@ plot_lrt:
 
 	$(PYTHON) -m utils.combine_lrt_files \
 	--file_type "coefficient" \
-	--dir_name "outputs/sciqa_lrt_results" \
+	--dir_name "outputs/lrt_results" \
 	--outfile_path "outputs/coefficient_data.csv"
 
 	$(PYTHON) -m utils.combine_lrt_files \
