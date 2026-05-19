@@ -15,7 +15,7 @@ def get_model_and_dataset_map():
         "mmlu": "MMLU",
         "quoref": "Quoref",
         "gsm8k": "GSM8K",
-        "sciqa": "SciQA",
+        "drop": "DROP"
     }
 
 

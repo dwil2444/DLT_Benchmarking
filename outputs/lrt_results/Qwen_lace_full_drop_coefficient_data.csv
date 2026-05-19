@@ -1,2 +1,2 @@
 Model,Dataset,Metric,Coefficient,Significant
-Qwen,sciqa,Full,-0.07667391726225023,True
+Qwen,drop,Full,0.12638898484272662,True

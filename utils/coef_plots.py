@@ -15,6 +15,7 @@ logger = CustomLogger(__name__).logger
 def make_plots(
     csv_path: str,
     output_dir: str,
+    outfile_path:str,
     style: Optional[str] = "whitegrid"
 ) -> None:
     logger.info("Starting plot generation")
@@ -139,7 +140,7 @@ def make_plots(
 
     fig.subplots_adjust(top=0.82, wspace=0.12)
 
-    coef_path = os.path.join(output_dir, "coefficient_plot.pdf")
+    coef_path = os.path.join(output_dir, outfile_path)
 
     plt.savefig(
         coef_path,
