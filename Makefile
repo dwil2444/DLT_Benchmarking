@@ -7,7 +7,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= Qwen/Qwen2.5-7B-Instruct
+MODEL ?= allenai/Olmo-3-7B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= drop
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
@@ -287,7 +287,7 @@ dual_space_plots_base_vs_instruct:
 
 
 model_dataset_lrt_analysis:
-	$(PYTHON) -m evaluations.hierarchical_length_control \
+	$(PYTHON) -m evaluations.hierarchical_length_control_new \
 	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
 	--df_output_dir "outputs/lrt_results" \
 	--lr_stats_dir "outputs/lr_stats" \
@@ -296,6 +296,19 @@ model_dataset_lrt_analysis:
 	--model_name $(MODEL) \
 	--lace_metric "lace_core" \
 	--is_freeform True
+
+model_dataset_lrt_analysis_new:
+	$(PYTHON) -m evaluations.hierarchical_length_control_new \
+	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
+	--df_output_dir "outputs/lrt_results" \
+	--lr_stats_dir "outputs/lr_stats" \
+	--model_id $(MODEL_ID) \
+	--dataset $(DATASET_NAME) \
+	--model_name $(MODEL) \
+	--lace_metric "lace_core" \
+	--is_numeric True \
+	--is_freeform True \
+	--freeform_f1_threshold 1.0
 	
 
 
