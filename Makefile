@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= allenai/Olmo-3-7B-Instruct
+MODEL ?= meta-llama/Meta-Llama-3-8B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= drop
+DATASET_NAME ?= cola
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
@@ -294,21 +294,35 @@ model_dataset_lrt_analysis:
 	--model_id $(MODEL_ID) \
 	--dataset $(DATASET_NAME) \
 	--model_name $(MODEL) \
-	--lace_metric "lace_core" \
+	--lace_metric "lace_full" \
 	--is_freeform True
 
-model_dataset_lrt_analysis_new:
-	$(PYTHON) -m evaluations.hierarchical_length_control_new \
-	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
-	--df_output_dir "outputs/lrt_results" \
-	--lr_stats_dir "outputs/lr_stats" \
-	--model_id $(MODEL_ID) \
-	--dataset $(DATASET_NAME) \
-	--model_name $(MODEL) \
-	--lace_metric "lace_core" \
-	--is_numeric True \
-	--is_freeform True \
-	--freeform_f1_threshold 1.0
+# model_dataset_lrt_analysis_new:
+# 	$(PYTHON) -m evaluations.hierarchical_length_control_new \
+# 	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
+# 	--df_output_dir "outputs/lrt_results" \
+# 	--lr_stats_dir "outputs/lr_stats" \
+# 	--model_id $(MODEL_ID) \
+# 	--dataset $(DATASET_NAME) \
+# 	--model_name $(MODEL) \
+# 	--lace_metric "lace_core" \
+# 	--is_numeric True \
+# 	--is_freeform True \
+# 	--freeform_f1_threshold 1.0
+
+
+# model_dataset_lrt_analysis_v2:
+# 	$(PYTHON) -m evaluations.hierarchical_length_control_v2 \
+# 	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
+# 	--df_output_dir "outputs/lrt_results" \
+# 	--lr_stats_dir "outputs/lr_stats" \
+# 	--model_id $(MODEL_ID) \
+# 	--dataset $(DATASET_NAME) \
+# 	--model_name $(MODEL) \
+# 	--lace_metric "lace_full" \
+# 	--is_numeric True \
+# 	--is_freeform True \
+# 	--freeform_f1_threshold 1.0
 	
 
 
