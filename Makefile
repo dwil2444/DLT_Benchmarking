@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= allenai/Olmo-3-7B-Instruct
+MODEL ?= Qwen/Qwen2.5-7B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= sciqa
+DATASET_NAME ?= drop
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
@@ -286,16 +286,16 @@ dual_space_plots_base_vs_instruct:
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_dual_space_base_instruct.pdf" > $(LOG_DIR)/dspbi.log 2> $(LOG_DIR)/dspbi.err
 
 
-model_dataset_lrt_analysis:
-	$(PYTHON) -m evaluations.hierarchical_length_control \
-	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
-	--df_output_dir "outputs/appendix_lrt_results" \
-	--lr_stats_dir "outputs/appendix_lr_stats" \
-	--model_id $(MODEL_ID) \
-	--dataset $(DATASET_NAME) \
-	--model_name $(MODEL) \
-	--lace_metric "lace_full" \
-	--is_freeform True
+# model_dataset_lrt_analysis:
+# 	$(PYTHON) -m evaluations.hierarchical_length_control \
+# 	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
+# 	--df_output_dir "outputs/appendix_lrt_results" \
+# 	--lr_stats_dir "outputs/appendix_lr_stats" \
+# 	--model_id $(MODEL_ID) \
+# 	--dataset $(DATASET_NAME) \
+# 	--model_name $(MODEL) \
+# 	--lace_metric "lace_full" \
+# 	--is_freeform True
 
 # model_dataset_lrt_analysis_new:
 # 	$(PYTHON) -m evaluations.hierarchical_length_control_new \
@@ -311,18 +311,18 @@ model_dataset_lrt_analysis:
 # 	--freeform_f1_threshold 1.0
 
 
-# model_dataset_lrt_analysis_v2:
-# 	$(PYTHON) -m evaluations.hierarchical_length_control_v2 \
-# 	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
-# 	--df_output_dir "outputs/lrt_results" \
-# 	--lr_stats_dir "outputs/lr_stats" \
-# 	--model_id $(MODEL_ID) \
-# 	--dataset $(DATASET_NAME) \
-# 	--model_name $(MODEL) \
-# 	--lace_metric "lace_full" \
-# 	--is_numeric True \
-# 	--is_freeform True \
-# 	--freeform_f1_threshold 1.0
+model_dataset_lrt_analysis_v2:
+	$(PYTHON) -m evaluations.hierarchical_length_control_v2 \
+	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
+	--df_output_dir "outputs/appendix_lrt_results" \
+	--lr_stats_dir "outputs/appendix_lr_stats" \
+	--model_id $(MODEL_ID) \
+	--dataset $(DATASET_NAME) \
+	--model_name $(MODEL) \
+	--lace_metric "lace_full" \
+	--is_numeric True \
+	--is_freeform True \
+	--freeform_f1_threshold 1.0
 	
 
 
