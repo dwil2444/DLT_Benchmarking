@@ -7,7 +7,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= meta-llama/Meta-Llama-3-8B-Instruct
+MODEL ?= Qwen/Qwen2.5-7B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= cola
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
@@ -287,7 +287,7 @@ dual_space_plots_base_vs_instruct:
 
 
 model_dataset_lrt_analysis:
-	$(PYTHON) -m evaluations.hierarchical_length_control_new \
+	$(PYTHON) -m evaluations.hierarchical_length_control \
 	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
 	--df_output_dir "outputs/lrt_results" \
 	--lr_stats_dir "outputs/lr_stats" \
