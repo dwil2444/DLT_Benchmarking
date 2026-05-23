@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+meta-llama,sciqa,Full,0.04149986073005558,False
