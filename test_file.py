@@ -47,24 +47,56 @@
 # print("CUDA:", torch.cuda.is_available())
 
 
-import os
+# import os
 
-dataset = "mmlu"
-dir_name = f"outputs/{dataset}_lrt_results"
+# dataset = "mmlu"
+# dir_name = f"outputs/{dataset}_lrt_results"
 
 
-for root, dirs, files in os.walk(dir_name):
+# for root, dirs, files in os.walk(dir_name):
 
-    for source_file in files:
+#     for source_file in files:
 
-        source_file = dir_name + "/" + source_file
+#         source_file = dir_name + "/" + source_file
 
-        if "df.csv" in source_file:
-            dest_file = source_file.replace("df.csv", f"{dataset}_df.csv")
+#         if "df.csv" in source_file:
+#             dest_file = source_file.replace("df.csv", f"{dataset}_df.csv")
 
-        elif "coefficient_data.csv" in source_file:
-            dest_file = source_file.replace("coefficient_data.csv", f"{dataset}_coefficient_data.csv")
+#         elif "coefficient_data.csv" in source_file:
+#             dest_file = source_file.replace("coefficient_data.csv", f"{dataset}_coefficient_data.csv")
 
-        os.rename(source_file, dest_file)
+#         os.rename(source_file, dest_file)
+
+
+from collections import Counter
+import json
+
+option_lens = []
+
+with open("data/sciqa/eval.json") as f:
+
+    examples_list = json.loads(f.read())
+
+    for example in examples_list:
+        options = example["options"]
+        num_options = len(options)
+        option_lens.append(num_options)
+
+    c = Counter(option_lens)
+    print(c)
+
+    num_examples = len(option_lens)
+    
+    for k in c.keys():
+        c[k] = c[k] / num_examples
+
+    print(c)
+
+
+
+    
+
+
+
 
         

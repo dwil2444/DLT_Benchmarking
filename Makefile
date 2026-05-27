@@ -9,7 +9,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 MODEL ?= Qwen/Qwen2.5-7B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= drop
+DATASET_NAME ?= asset_syntax
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
