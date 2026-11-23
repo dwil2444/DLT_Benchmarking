@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= Qwen/Qwen2.5-7B-Instruct
+MODEL ?= mistralai
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= cola
+DATASET_NAME ?= quoref
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
@@ -319,7 +319,7 @@ model_dataset_lrt_analysis_v2:
 	--model_id $(MODEL_ID) \
 	--dataset $(DATASET_NAME) \
 	--model_name $(MODEL) \
-	--lace_metric "lace_full" \
+	--lace_metric "lace_core" \
 	--is_numeric True \
 	--is_freeform True \
 	--freeform_f1_threshold 1.0
