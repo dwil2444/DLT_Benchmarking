@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+allenai,mmlu,Core,-0.1083969823152599,True
