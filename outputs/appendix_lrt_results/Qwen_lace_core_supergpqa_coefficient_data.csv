@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+Qwen,supergpqa,Core,-0.06263005800253502,True
