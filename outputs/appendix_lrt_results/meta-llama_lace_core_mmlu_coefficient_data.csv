@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+meta-llama,mmlu,Core,-0.17958788031275694,True

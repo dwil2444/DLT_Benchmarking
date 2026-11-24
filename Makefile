@@ -7,9 +7,9 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= allenai
+MODEL ?= meta-llama
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= cola
+DATASET_NAME ?= quoref
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
