@@ -7,7 +7,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 
 
 
-MODEL ?= mistralai
+MODEL ?= Qwen
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= sciqa
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
@@ -319,7 +319,7 @@ model_dataset_lrt_analysis_v2:
 	--model_id $(MODEL_ID) \
 	--dataset $(DATASET_NAME) \
 	--model_name $(MODEL) \
-	--lace_metric "lace_core" \
+	--lace_metric "lace_full" \
 	--is_numeric True \
 	--is_freeform True \
 	--freeform_f1_threshold 1.0
