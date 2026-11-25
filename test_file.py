@@ -68,33 +68,145 @@
 #         os.rename(source_file, dest_file)
 
 
-from collections import Counter
-import json
+# from collections import Counter
+# import json
 
-option_lens = []
+# option_lens = []
 
-with open("data/sciqa/eval.json") as f:
+# with open("data/sciqa/eval.json") as f:
 
-    examples_list = json.loads(f.read())
+#     examples_list = json.loads(f.read())
 
-    for example in examples_list:
-        options = example["options"]
-        num_options = len(options)
-        option_lens.append(num_options)
+#     for example in examples_list:
+#         options = example["options"]
+#         num_options = len(options)
+#         option_lens.append(num_options)
 
-    c = Counter(option_lens)
-    print(c)
+#     c = Counter(option_lens)
+#     print(c)
 
-    num_examples = len(option_lens)
+#     num_examples = len(option_lens)
     
-    for k in c.keys():
-        c[k] = c[k] / num_examples
+#     for k in c.keys():
+#         c[k] = c[k] / num_examples
 
-    print(c)
+#     print(c)
 
 
+import csv
+from collections import defaultdict
+
+coef_csv_path = "outputs/appendix_coefficient_data.csv"
+lr_stats_path = "outputs/appendix_lr_statistics_data.csv"
+
+coef_dict = {}
+
+#index 0: Model
+#index 1: Dataset
+#index 2: Metric
+#index 3: Coefficient
+#index 4: Significant
+
+#Table order: SuperGPQA (core, ful), MMLU (core, ful), Quoref (core, ful), CoLA (core, ful)
+
+model_name = "Qwen-2.5-7B"
+
+with open(coef_csv_path, newline='') as csvfile:
+
+    filereader = csv.reader(csvfile)
+
+    for row in filereader:
+
+        if row[0] == model_name:
+
+            dataset = row[1]
+            metric = row[2].split("_")[1]
+            coef = float(row[3])
+            significant = eval(row[4]) #https://www.geeksforgeeks.org/python/python-convert-string-truth-values-to-boolean/
+            print(significant)
+
+            if coef < 0.0 and significant:
+                row_string = "& \\underline{\\textbf{" + str(round(coef, 4)) + "}}, ???\n"
+
+            elif coef > 0.0 and significant:
+                row_string = "& \\textbf{" +  str(round(coef, 4)) + "}, ???\n"
+
+            elif coef < 0.0 and not significant:
+                row_string = "& \\underline{" + str(round(coef, 4)) + "}, ???\n"
+
+            elif coef > 0.0 and not significant:
+                row_string = f"& {str(round(coef, 4))}, ???\n"
+
+            else:
+                raise ValueError()
+
+            coef_dict[f"{dataset}_{metric}"] = row_string
+
+print(coef_dict)
+
+order = ["SuperGPQA_Core", "SuperGPQA_Full", "MMLU_Core", "MMLU_Full", "Quoref_Core", "Quoref_Full", "CoLA_Core", "CoLA_Full"]
+
+final_str = ""
+
+with open(lr_stats_path, newline='') as csvfile:
+
+    filereader = csv.reader(csvfile)
+
+    rows = []
+
+    for row in filereader:
+        rows.append(row)
+
+    names = rows[0]
+
+    for combo in order:
+
+        row_string = coef_dict[combo]
+        idx = names.index(combo)
+
+        for r in rows:
+            
+            if r[0] == model_name:
+
+                if "\\textbf{" in row_string:
+
+                    l_val = "\\textbf{" + str(round(float(r[idx]), 2)) + "}"
+
+                else:
+                    l_val = str(round(float(r[idx]), 2))
+
+                break
+
+        row_string = row_string.replace("???", l_val)
+
+        # final_str += combo + " " + row_string 
+        final_str += row_string 
 
     
+print("Model:", model_name, "\n")
+print(final_str + "\\\\")
+
+
+
+
+
+
+
+
+
+
+
+
+
+            
+
+
+
+            
+
+    
+            
+
 
 
 
