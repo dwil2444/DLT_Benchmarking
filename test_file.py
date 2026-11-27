@@ -109,86 +109,241 @@ coef_dict = {}
 
 #Table order: SuperGPQA (core, ful), MMLU (core, ful), Quoref (core, ful), CoLA (core, ful)
 
-model_name = "Qwen-2.5-7B"
+# model_name = "OLMo-3-7B"
 
-with open(coef_csv_path, newline='') as csvfile:
+# with open(coef_csv_path, newline='') as csvfile:
 
-    filereader = csv.reader(csvfile)
+#     filereader = csv.reader(csvfile)
 
-    for row in filereader:
+#     for row in filereader:
 
-        if row[0] == model_name:
+#         if row[0] == model_name:
 
-            dataset = row[1]
-            metric = row[2].split("_")[1]
-            coef = float(row[3])
-            significant = eval(row[4]) #https://www.geeksforgeeks.org/python/python-convert-string-truth-values-to-boolean/
-            print(significant)
+#             dataset = row[1]
 
-            if coef < 0.0 and significant:
-                row_string = "& \\underline{\\textbf{" + str(round(coef, 4)) + "}}, ???\n"
+#             if dataset in ["SuperGPQA", "MMLU", "CoLA", "Quoref"]:
+#                 continue
 
-            elif coef > 0.0 and significant:
-                row_string = "& \\textbf{" +  str(round(coef, 4)) + "}, ???\n"
+#             metric = row[2].split("_")[1]
+#             coef = float(row[3])
+#             significant = eval(row[4]) #https://www.geeksforgeeks.org/python/python-convert-string-truth-values-to-boolean/
+#             print(significant)
 
-            elif coef < 0.0 and not significant:
-                row_string = "& \\underline{" + str(round(coef, 4)) + "}, ???\n"
+#             if coef < 0.0 and significant:
+#                 row_string = "& \\underline{\\textbf{" + str(round(coef, 4)) + "}}, ???\n"
 
-            elif coef > 0.0 and not significant:
-                row_string = f"& {str(round(coef, 4))}, ???\n"
+#             elif coef > 0.0 and significant:
+#                 row_string = "& \\textbf{" +  str(round(coef, 4)) + "}, ???\n"
 
-            else:
-                raise ValueError()
+#             elif coef < 0.0 and not significant:
+#                 row_string = "& \\underline{" + str(round(coef, 4)) + "}, ???\n"
 
-            coef_dict[f"{dataset}_{metric}"] = row_string
+#             elif coef > 0.0 and not significant:
+#                 row_string = f"& {str(round(coef, 4))}, ???\n"
 
-print(coef_dict)
+#             else:
+#                 raise ValueError()
 
-order = ["SuperGPQA_Core", "SuperGPQA_Full", "MMLU_Core", "MMLU_Full", "Quoref_Core", "Quoref_Full", "CoLA_Core", "CoLA_Full"]
+#             coef_dict[f"{dataset}_{metric}"] = row_string
 
-final_str = ""
+# print(coef_dict)
 
-with open(lr_stats_path, newline='') as csvfile:
+# # order = ["SuperGPQA_Core", "SuperGPQA_Full", "MMLU_Core", "MMLU_Full", "Quoref_Core", "Quoref_Full", "CoLA_Core", "CoLA_Full"]
 
-    filereader = csv.reader(csvfile)
+# order = ["DROP_Core", "DROP_Full", "ScienceQA_Core", "ScienceQA_Full", "GSM8K_Core", "GSM8K_Full"]
 
-    rows = []
+# final_str = ""
 
-    for row in filereader:
-        rows.append(row)
+# with open(lr_stats_path, newline='') as csvfile:
 
-    names = rows[0]
+#     filereader = csv.reader(csvfile)
 
-    for combo in order:
+#     rows = []
 
-        row_string = coef_dict[combo]
-        idx = names.index(combo)
+#     for row in filereader:
+#         rows.append(row)
 
-        for r in rows:
+#     names = rows[0]
+
+#     for combo in order:
+
+#         row_string = coef_dict[combo]
+#         idx = names.index(combo)
+
+#         for r in rows:
             
-            if r[0] == model_name:
+#             if r[0] == model_name:
 
-                if "\\textbf{" in row_string:
+#                 if "\\textbf{" in row_string:
 
-                    l_val = "\\textbf{" + str(round(float(r[idx]), 2)) + "}"
+#                     l_val = "\\textbf{" + str(round(float(r[idx]), 2)) + "}"
 
-                else:
-                    l_val = str(round(float(r[idx]), 2))
+#                 else:
+#                     l_val = str(round(float(r[idx]), 2))
 
-                break
+#                 break
 
-        row_string = row_string.replace("???", l_val)
+#         row_string = row_string.replace("???", l_val)
 
-        # final_str += combo + " " + row_string 
-        final_str += row_string 
+#         # final_str += combo + " " + row_string 
+#         final_str += row_string 
 
     
-print("Model:", model_name, "\n")
-print(final_str + "\\\\")
+# print("Model:", model_name, "\n")
+# print(final_str + "\\\\")
 
 
+# import json, re
+# from tqdm import tqdm
+
+# models = ["allenai", "meta-llama", "mistralai", "Qwen"]
+# datasets = ["cola", "drop", "gsm8k", "mmlu", "quoref", "sciqa", "supergpqa"]
+
+# dir_1 = "outputs"
+# dir_2 = "/p/saliencyoracle/dlt_benchmark"
+
+# dir_2_map = {
+#     "allenai": "olmo3_7b",
+#     "meta-llama": "llama3.1_8b",
+#     "mistralai": "mistral_7b",
+#     "Qwen": "qwen2.5_7b"
+
+# }
+
+# gsm8k_map = {
+#     "allenai": "olmo",
+#     "meta-llama": "meta-llama",
+#     "mistralai": "mistralai",
+#     "Qwen": "Qwen"
+
+# }
+
+# for model in models:
+
+#     for dataset in tqdm(datasets):
+
+#         with open(f"{dir_1}/{model}_{dataset}_answers.json", 'r') as f1:
+#             f1_examples = json.loads(f1.read())
+
+#         if dataset == "drop" or dataset == "quoref":
+        
+#             with open(f"{dir_2}/{dataset}/outputs/{model}/{dir_2_map[model]}/{model}_instruct_{dataset}_answers.json") as f2:
+#                 f2_examples = json.loads(f2.read())
+
+#         elif dataset == "gsm8k":
+#             with open(f"{dir_2}/{dataset}/{model}/{dir_2_map[model]}/{gsm8k_map[model]}_instruct_{dataset}_answers.json") as f2:
+#                 f2_examples = json.loads(f2.read())
+
+#         elif dataset == "sciqa":
+#             with open(f"{dir_2}/new_sciqa/{model}/{dir_2_map[model]}/{model}_instruct_{dataset}_answers.json") as f2:
+#                 f2_examples = json.loads(f2.read())
+
+#         else:
+#             with open(f"{dir_2}/{dataset}/{model}/{dir_2_map[model]}/{model}_instruct_{dataset}_answers.json") as f2:
+#                 f2_examples = json.loads(f2.read())
+
+#         # try:
+#         #     assert len(list(f1_examples[0].keys())) == len(list(f2_examples[0].keys()))
+
+#         # except:
+#         #     print(f1_examples[0].keys())
+#         #     print(f2_examples[0].keys())
+#         #     raise ValueError()
+
+#         # try:
+
+#         #     for k1, k2 in zip(sorted(list(f1_examples[0].keys())), sorted(list(f2_examples[0].keys()))):
+
+#         #         if k1 != k2:
+#         #             assert (k1 == "gold_answer" and k2 == "gold_answers") or (k2 == "gold_answer" and k1 == "gold_answers")
+        
+#         # except:
+            
+#         #     print(k1, k2)
+
+#         # for e1 in f1_examples:
+
+#         #     for e2 in f2_examples:
+
+#         #         if e1["id"] == e2["id"]:
+
+#         #             try:
+#         #                 assert e1["question"] == e2["question"]
+#         #                 assert e1["model_response"] == e2["model_response"]
+
+#         #             except:
+#         #                 print(model, dataset)
+#         #                 print(e1)
+#         #                 print("==" * 60)
+#         #                 print(e2)
+#         #                 print("++" * 60)
+        
 
 
+import json
+from tqdm import tqdm
+
+models = ["allenai", "meta-llama", "mistralai", "Qwen"]
+datasets = ["cola", "drop", "gsm8k", "mmlu", "quoref", "sciqa", "supergpqa"]
+
+dir_1 = "outputs"
+dir_2 = "similarity_testing"
+
+for model in models:
+
+    for dataset in tqdm(datasets):
+
+
+        with open(f"{dir_1}/{model}_{dataset}_answers.json", 'r') as f1:
+            f1_examples = json.loads(f1.read())
+
+        with open(f"{dir_2}/{model}_instruct_{dataset}_answers.json", 'r') as f2:
+            f2_examples = json.loads(f2.read())
+
+        assert f1_examples == f2_examples
+
+        # try:
+        #     assert list(f1_examples[0].keys()) == list(f2_examples[0].keys())
+        # except:
+        #     print(model, dataset)
+        #     print(list(f1_examples[0].keys()), list(f2_examples[0].keys()))
+
+
+        # for e1 in tqdm(f1_examples):
+        #     for e2 in f2_examples:
+        #         if e2["id"] == e1["id"]:
+
+        #             try:
+        #                 assert e2["question"] == e1["question"]
+        #                 assert e2["model_response"] == e1["model_response"]
+        #             except:
+        #                 print(e1)
+        #                 print("==" * 60)
+        #                 print(e2)
+        #                 print("++" * 60)
+
+
+        # try:
+
+        #     assert f1_examples == f2_examples
+        
+        # except:
+        #     for e1 in f1_examples:
+        #         for e2 in f2_examples:
+        #             if e2["id"] == e1["id"]:
+        #                 if e1 != e2:
+        #                     print(e1)
+        #                     print("==" * 60)
+        #                     print(e2)
+        #                     print("++" * 60)
+
+        
+
+
+            
+                
+                
+               
 
 
 
