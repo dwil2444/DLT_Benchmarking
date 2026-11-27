@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+mistralai,supergpqa,Core,-0.10285664368580731,True

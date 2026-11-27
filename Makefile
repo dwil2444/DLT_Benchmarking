@@ -8,7 +8,7 @@ OUTPUT_DIR := $(ROOT_DIR)/outputs
 #supergpqa mmlu quoref cola drop gsm8k sciqa
 
 
-MODEL ?= meta-llama/Llama-3.1-8B-Instruct
+MODEL ?= mistralai/Mistral-7B-Instruct-v0.3
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
 DATASET_NAME ?= sciqa
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
@@ -331,22 +331,22 @@ plot_lrt:
 
 	$(PYTHON) -m utils.combine_lrt_files \
 	--file_type "coefficient" \
-	--dir_name "outputs/main_paper_lrt_results" \
-	--outfile_path "outputs/main_paper_coefficient_data.csv"
+	--dir_name "outputs/appendix_lrt_results" \
+	--outfile_path "outputs/appendix_coefficient_data.csv"
 
 	$(PYTHON) -m utils.combine_lrt_files \
 	--file_type "lr_stat" \
-	--dir_name "outputs/main_paper_lr_stats" \
-	--outfile_path "outputs/main_paper_lr_statistics_data.csv"
+	--dir_name "outputs/appendix_lr_stats" \
+	--outfile_path "outputs/appendix_lr_statistics_data.csv"
 
 	$(PYTHON) -m utils.coef_plots \
-	--csv_path outputs/main_paper_coefficient_data.csv \
-	--outfile_path "main_paper_coefficient_plot.pdf" \
+	--csv_path outputs/appendix_coefficient_data.csv \
+	--outfile_path "appendix_coefficient_plot.pdf" \
 	--output_dir outputs
 
 	$(PYTHON) -m utils.lrt_plot \
-	--csv_path outputs/main_paper_lr_statistics_data.csv \
-	--output_name outputs/main_paper_lrt_plot.pdf
+	--csv_path outputs/appendix_lr_statistics_data.csv \
+	--output_name outputs/appendix_lrt_plot.pdf
 
 
 get_table_values:
