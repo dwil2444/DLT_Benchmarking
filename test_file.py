@@ -96,8 +96,8 @@
 import csv
 from collections import defaultdict
 
-coef_csv_path = "outputs/appendix_coefficient_data.csv"
-lr_stats_path = "outputs/appendix_lr_statistics_data.csv"
+coef_csv_path = "outputs/appendix_coefficient_data_main.csv"
+lr_stats_path = "outputs/appendix_lr_statistics_data_main.csv"
 
 coef_dict = {}
 
@@ -109,88 +109,106 @@ coef_dict = {}
 
 #Table order: SuperGPQA (core, ful), MMLU (core, ful), Quoref (core, ful), CoLA (core, ful)
 
-# model_name = "OLMo-3-7B"
+def get_table_vals(results_type:str, model_name:str, coef_csv_path:str, lr_stats_path:str):
 
-# with open(coef_csv_path, newline='') as csvfile:
+    '''
+    results_type: either main paper or appendix results,
+    model_name: the name of the model you want results for
+    coef_csv_path: file containing the keyphrase "coefficient_data" with the results for the models/datasets you want (need to manually specify this)
+    lr_stats_path: file containing the keyphrase "lr_statistics_data" with the results for the models/datasets you want (need to manually specify this)
+    
+    '''
 
-#     filereader = csv.reader(csvfile)
+    assert results_type in ["main_paper", "appendix"]
 
-#     for row in filereader:
+    coef_dict = {}
 
-#         if row[0] == model_name:
+    with open(coef_csv_path, newline='') as csvfile:
 
-#             dataset = row[1]
+        filereader = csv.reader(csvfile)
 
-#             if dataset in ["SuperGPQA", "MMLU", "CoLA", "Quoref"]:
-#                 continue
+        for row in filereader:
 
-#             metric = row[2].split("_")[1]
-#             coef = float(row[3])
-#             significant = eval(row[4]) #https://www.geeksforgeeks.org/python/python-convert-string-truth-values-to-boolean/
-#             print(significant)
+            if row[0] == model_name:
 
-#             if coef < 0.0 and significant:
-#                 row_string = "& \\underline{\\textbf{" + str(round(coef, 4)) + "}}, ???\n"
+                dataset = row[1]
 
-#             elif coef > 0.0 and significant:
-#                 row_string = "& \\textbf{" +  str(round(coef, 4)) + "}, ???\n"
+                metric = row[2].split("_")[1]
+                coef = float(row[3])
+                significant = eval(row[4]) #https://www.geeksforgeeks.org/python/python-convert-string-truth-values-to-boolean/
+                print(significant)
 
-#             elif coef < 0.0 and not significant:
-#                 row_string = "& \\underline{" + str(round(coef, 4)) + "}, ???\n"
+                if coef < 0.0 and significant:
+                    row_string = "& \\underline{\\textbf{" + str(round(coef, 4)) + "}}, ???\n"
 
-#             elif coef > 0.0 and not significant:
-#                 row_string = f"& {str(round(coef, 4))}, ???\n"
+                elif coef > 0.0 and significant:
+                    row_string = "& \\textbf{" +  str(round(coef, 4)) + "}, ???\n"
 
-#             else:
-#                 raise ValueError()
+                elif coef < 0.0 and not significant:
+                    row_string = "& \\underline{" + str(round(coef, 4)) + "}, ???\n"
 
-#             coef_dict[f"{dataset}_{metric}"] = row_string
+                elif coef > 0.0 and not significant:
+                    row_string = f"& {str(round(coef, 4))}, ???\n"
 
-# print(coef_dict)
+                else:
+                    raise ValueError()
 
-# # order = ["SuperGPQA_Core", "SuperGPQA_Full", "MMLU_Core", "MMLU_Full", "Quoref_Core", "Quoref_Full", "CoLA_Core", "CoLA_Full"]
-
-# order = ["DROP_Core", "DROP_Full", "ScienceQA_Core", "ScienceQA_Full", "GSM8K_Core", "GSM8K_Full"]
-
-# final_str = ""
-
-# with open(lr_stats_path, newline='') as csvfile:
-
-#     filereader = csv.reader(csvfile)
-
-#     rows = []
-
-#     for row in filereader:
-#         rows.append(row)
-
-#     names = rows[0]
-
-#     for combo in order:
-
-#         row_string = coef_dict[combo]
-#         idx = names.index(combo)
-
-#         for r in rows:
-            
-#             if r[0] == model_name:
-
-#                 if "\\textbf{" in row_string:
-
-#                     l_val = "\\textbf{" + str(round(float(r[idx]), 2)) + "}"
-
-#                 else:
-#                     l_val = str(round(float(r[idx]), 2))
-
-#                 break
-
-#         row_string = row_string.replace("???", l_val)
-
-#         # final_str += combo + " " + row_string 
-#         final_str += row_string 
+                coef_dict[f"{dataset}_{metric}"] = row_string
 
     
-# print("Model:", model_name, "\n")
-# print(final_str + "\\\\")
+    if results_type == "main_paper":
+
+        order = ["SuperGPQA_Core", "SuperGPQA_Full", "MMLU_Core", "MMLU_Full", "Quoref_Core", "Quoref_Full", "CoLA_Core", "CoLA_Full"]
+
+    elif results_type == "appendix":
+
+        order = ["DROP_Core", "DROP_Full", "ScienceQA_Core", "ScienceQA_Full", "GSM8K_Core", "GSM8K_Full"]
+
+    else:
+        raise ValueError()
+
+    final_str = ""
+
+    with open(lr_stats_path, newline='') as csvfile:
+
+        filereader = csv.reader(csvfile)
+
+        rows = []
+
+        for row in filereader:
+            rows.append(row)
+
+        names = rows[0]
+
+        for combo in order:
+
+            row_string = coef_dict[combo]
+            idx = names.index(combo)
+
+            for r in rows:
+                
+                if r[0] == model_name:
+
+                    if "\\textbf{" in row_string:
+
+                        l_val = "\\textbf{" + str(round(float(r[idx]), 2)) + "}"
+
+                    else:
+                        l_val = str(round(float(r[idx]), 2))
+
+                    break
+
+            row_string = row_string.replace("???", l_val)
+
+            # final_str += combo + " " + row_string 
+            final_str += row_string 
+
+        
+    print("Model:", model_name, "\n")
+    print(final_str + "\\\\")
+
+coef_csv_path = "outputs/appendix_coefficient_data_main.csv"
+lr_stats_path = "outputs/appendix_lr_statistics_data_main.csv"
 
 
 # import json, re
@@ -280,27 +298,27 @@ coef_dict = {}
         
 
 
-import json
-from tqdm import tqdm
+# import json
+# from tqdm import tqdm
 
-models = ["allenai", "meta-llama", "mistralai", "Qwen"]
-datasets = ["cola", "drop", "gsm8k", "mmlu", "quoref", "sciqa", "supergpqa"]
+# models = ["allenai", "meta-llama", "mistralai", "Qwen"]
+# datasets = ["cola", "drop", "gsm8k", "mmlu", "quoref", "sciqa", "supergpqa"]
 
-dir_1 = "outputs"
-dir_2 = "similarity_testing"
+# dir_1 = "outputs"
+# dir_2 = "similarity_testing"
 
-for model in models:
+# for model in models:
 
-    for dataset in tqdm(datasets):
+#     for dataset in tqdm(datasets):
 
 
-        with open(f"{dir_1}/{model}_{dataset}_answers.json", 'r') as f1:
-            f1_examples = json.loads(f1.read())
+#         with open(f"{dir_1}/{model}_{dataset}_answers.json", 'r') as f1:
+#             f1_examples = json.loads(f1.read())
 
-        with open(f"{dir_2}/{model}_instruct_{dataset}_answers.json", 'r') as f2:
-            f2_examples = json.loads(f2.read())
+#         with open(f"{dir_2}/{model}_instruct_{dataset}_answers.json", 'r') as f2:
+#             f2_examples = json.loads(f2.read())
 
-        assert f1_examples == f2_examples
+#         assert f1_examples == f2_examples
 
         # try:
         #     assert list(f1_examples[0].keys()) == list(f2_examples[0].keys())
