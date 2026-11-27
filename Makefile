@@ -5,11 +5,17 @@ PYTHON := $(shell which python) # set to active venv
 LOG_DIR := $(ROOT_DIR)/.dump
 OUTPUT_DIR := $(ROOT_DIR)/outputs
 
+#supergpqa mmlu quoref cola drop gsm8k sciqa
+
+#allenai/Olmo-3-7B-Instruct
+#meta-llama/Llama-3.1-8B-Instruct
+#mistralai/Mistral-7B-Instruct-v0.3
+#Qwen/Qwen2.5-7B-Instruct
 
 
-MODEL ?= Qwen
+MODEL ?= allenai/Olmo-3-7B-Instruct
 MODEL_ID := $(firstword $(subst /, ,$(MODEL)))
-DATASET_NAME ?= sciqa
+DATASET_NAME ?= supergpqa
 MODEL_LC := $(shell echo $(MODEL) | tr '[:upper:]' '[:lower:]')
 ALIGNMENT := $(if $(findstring instruct,$(MODEL_LC)),instruct,base)
 
