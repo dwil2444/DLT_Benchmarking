@@ -1,0 +1,2 @@
+Model,Dataset,Metric,Coefficient,Significant
+meta-llama,supergpqa,Full,-0.025254238198440464,True
