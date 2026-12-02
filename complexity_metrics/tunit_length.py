@@ -20,8 +20,10 @@ def compute_mean_tunit_length(text: str, lang: str = "en") -> float:
     Returns:
         float: Mean length of T-units in words. 0.0 if no units.
     """
-    nlp = get_nlp(lang)
-    doc = nlp(text)
+    return mean_tunit_length_from_doc(get_nlp(lang)(text))
+
+
+def mean_tunit_length_from_doc(doc) -> float:
     tunit_lengths = []
 
     for sent in doc.sents:

@@ -96,8 +96,8 @@
 import csv
 from collections import defaultdict
 
-coef_csv_path = "outputs/appendix_coefficient_data_main.csv"
-lr_stats_path = "outputs/appendix_lr_statistics_data_main.csv"
+coef_csv_path = "legacy/outputs/appendix_coefficient_data_main.csv"
+lr_stats_path = "legacy/outputs/appendix_lr_statistics_data_main.csv"
 
 coef_dict = {}
 
@@ -207,8 +207,8 @@ def get_table_vals(results_type:str, model_name:str, coef_csv_path:str, lr_stats
     print("Model:", model_name, "\n")
     print(final_str + "\\\\")
 
-coef_csv_path = "outputs/appendix_coefficient_data_main.csv"
-lr_stats_path = "outputs/appendix_lr_statistics_data_main.csv"
+coef_csv_path = "legacy/outputs/appendix_coefficient_data_main.csv"
+lr_stats_path = "legacy/outputs/appendix_lr_statistics_data_main.csv"
 
 
 # import json, re
@@ -304,8 +304,8 @@ lr_stats_path = "outputs/appendix_lr_statistics_data_main.csv"
 # models = ["allenai", "meta-llama", "mistralai", "Qwen"]
 # datasets = ["cola", "drop", "gsm8k", "mmlu", "quoref", "sciqa", "supergpqa"]
 
-# dir_1 = "outputs"
-# dir_2 = "similarity_testing"
+# dir_1 = "legacy/outputs"
+# dir_2 = "legacy/similarity_testing"
 
 # for model in models:
 

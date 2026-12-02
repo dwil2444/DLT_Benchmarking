@@ -6,7 +6,7 @@ import matplotlib.lines as mlines
 import fire
 import os
 
-def generate_lrt_plot(csv_path="lr_statistics_data.csv", output_name="lrt_plot.pdf"):
+def generate_lrt_plot(csv_path="lr_statistics_data.csv", output_name="lrt_plot.pdf", y_max=120):
     """
     Generates a high-quality vectorized bar chart for LR statistics with improved spacing.
     """
@@ -41,7 +41,7 @@ def generate_lrt_plot(csv_path="lr_statistics_data.csv", output_name="lrt_plot.p
     # --- 4. Customization & Reference Lines ---
     threshold_value = 3.84
     for ax in g.axes.flat:
-        ax.set_ylim(0, 120)
+        ax.set_ylim(0, y_max)
         ax.set_facecolor("none")
         ax.axhline(threshold_value, ls='--', color='#d62728', linewidth=1.5, zorder=3)
         ax.set_title(ax.get_title().replace("Model = ", ""), fontweight='bold', fontsize=12)
@@ -68,6 +68,7 @@ def generate_lrt_plot(csv_path="lr_statistics_data.csv", output_name="lrt_plot.p
                    fontsize=15, fontweight='bold', y=0.98)
 
     plt.savefig(output_name, bbox_inches='tight', transparent=True)
+    plt.close(g.fig)
     print(f"Vectorized plot saved as {output_name}")
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@ from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
-from complexity_metrics.tokenizer_length import compute_tokenizer_length
+from evaluations.hard_vs_random import estimate_deltas
 from spacy.lang.en.stop_words import STOP_WORDS
 
 logger = CustomLogger(__name__)
@@ -58,6 +58,9 @@ def compute_all_metrics(text: str, model_name: str = None) -> dict:
         "mdl": safe_compute(compute_mean_dependency_length, text, "MDL"),
         "sub_clause": safe_compute(count_subordinate_clauses, text, "Subordinate Clauses"),
     }
+    if model_name:
+        from complexity_metrics.tokenizer_length import compute_tokenizer_length
+
     metrics["length"] = (
         safe_compute(lambda t: compute_tokenizer_length(t, model_name), text, "Tokenized Length")
         if model_name else
@@ -136,7 +139,6 @@ def hard_vs_random_analysis(
     seed=0,
 ):
 
-    rng = np.random.default_rng(seed)
     os.makedirs(output_dir, exist_ok=True)
 
     # Load + score
@@ -166,66 +168,17 @@ def hard_vs_random_analysis(
         df = df[mask].reset_index(drop=True)
         logger.info(f"After lexical HDR control: {len(df)} examples remain.")
 
-    summary_rows = []
-    all_deltas = []
-
-    # MC analysis
-    for comp_metric in complexity_metrics:
-        if comp_metric not in df.columns or df[comp_metric].nunique() < 2:
-            logger.info(f"Skipping {comp_metric}: insufficient variance.")
-            continue
-
-        df_sorted = df.sort_values(comp_metric, ascending=False)
-        n_hard = int(np.ceil(top_p * len(df)))
-        hard_df = df_sorted.head(n_hard)
-        N = len(df)
-
-        logger.info(f"{comp_metric}: top {top_p*100:.1f}% → {n_hard}/{N} examples")
-
-        Y_hard = hard_df[perf_metric].mean()
-
-        deltas = []
-        for rep in range(n_reps):
-            rand_df = df.sample(n=n_hard, replace=False)
-            delta = rand_df[perf_metric].mean() - Y_hard
-            deltas.append(delta)
-            all_deltas.append({
-                "complexity_metric": comp_metric,
-                "perf_metric": perf_metric,
-                "rep": rep,
-                "delta": delta,
-                "model_name": model_name,
-            })
-
-        deltas = np.array(deltas)
-        p_one_sided = (1 + (deltas <= 0).sum()) / (len(deltas) + 1)
-        ci_low, ci_high = np.percentile(deltas, [2.5, 97.5])
-
-        summary_rows.append({
-            "complexity_metric": comp_metric,
-            "perf_metric": perf_metric,
-            "n_total": N,
-            "n_hard": n_hard,
-            "mean_random": df[perf_metric].mean(),
-            "mean_hard": Y_hard,
-            "delta_mean": deltas.mean(),
-            "delta_std": deltas.std(ddof=1),
-            "ci_low": ci_low,
-            "ci_high": ci_high,
-            "p_one_sided": p_one_sided,
-            "n_reps": n_reps,
-            "model_name": model_name,
-        })
+    summary_df, deltas_df = estimate_deltas(
+        df, model_name, complexity_metrics, top_p, n_reps, seed, performance=perf_metric,
+    )
 
     # Save output with model prefix
     prefix = f"{model_name}"
 
-    deltas_df = pd.DataFrame(all_deltas)
     deltas_path = Path(output_dir) / f"{prefix}_hard_vs_random_deltas_all.csv"
     deltas_df.to_csv(deltas_path, index=False)
     logger.info(f"Saved Δ distributions → {deltas_path}")
 
-    summary_df = pd.DataFrame(summary_rows)
     summary_path = Path(output_dir) / f"{prefix}_hard_vs_random_summary.csv"
     summary_df.to_csv(summary_path, index=False)
     logger.info(f"Saved summary → {summary_path}")
@@ -246,6 +199,7 @@ def main(
     hdr_coverage: float = 1.0,
     control_for_lexical: bool = False,
     output_dir: str = "hard_vs_random_out",
+    seed: int = 0,
 ):
     return hard_vs_random_analysis(
         input_path=input_path,
@@ -255,6 +209,7 @@ def main(
         hdr_coverage=hdr_coverage,
         control_for_lexical=control_for_lexical,
         output_dir=output_dir,
+        seed=seed,
     )
 
 if __name__ == "__main__":

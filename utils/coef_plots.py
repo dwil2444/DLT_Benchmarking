@@ -16,7 +16,8 @@ def make_plots(
     csv_path: str,
     output_dir: str,
     outfile_path:str,
-    style: Optional[str] = "whitegrid"
+    style: Optional[str] = "whitegrid",
+    heatmap: bool = True,
 ) -> None:
     logger.info("Starting plot generation")
 
@@ -151,6 +152,9 @@ def make_plots(
     plt.close()
 
     logger.info(f"Saved coefficient plot to: {coef_path}")
+
+    if not heatmap:
+        return
 
     # =========================
     # HEATMAP

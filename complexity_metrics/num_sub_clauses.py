@@ -15,8 +15,10 @@ def count_subordinate_clauses(text: str, lang: str = "en") -> int:
     Returns:
         int: Number of subordinate clauses detected.
     """
-    nlp = get_nlp(lang)
-    doc = nlp(text)
+    return subordinate_clauses_from_doc(get_nlp(lang)(text))
+
+
+def subordinate_clauses_from_doc(doc) -> int:
     count = 0
 
     # Dependency labels commonly associated with subordinate clauses

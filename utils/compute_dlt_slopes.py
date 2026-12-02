@@ -20,6 +20,7 @@ import matplotlib.pyplot as plt
 import re
 
 from utils.logger import CustomLogger
+from utils.surprisal_slopes import fit_slopes, plot_slope_comparison
 from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
@@ -169,34 +170,10 @@ def compute_slopes_and_plots(
     # COMPUTE SLOPES
     # -----------------------------
     metrics = ["dlt_core", "dlt_full", "tunit_len", "mdl", "sub_clause", "length"]
-    out_rows = []
-
-    for metric in metrics:
-        x = df[metric]
-
-        b_slope, b_intercept = np.polyfit(x, df["surprisal_base"], 1)
-        i_slope, i_intercept = np.polyfit(x, df["surprisal_instruct"], 1)
-
-        out_rows.append({
-            "model": model_name,
-            "metric": metric,
-            "condition": "base",
-            "slope": b_slope,
-            "intercept": b_intercept,
-        })
-        out_rows.append({
-            "model": model_name,
-            "metric": metric,
-            "condition": "instruct",
-            "slope": i_slope,
-            "intercept": i_intercept,
-        })
-
-    out_df = pd.DataFrame(out_rows)
-
-    # Optional: rename metrics inside CSV too
+    slopes = fit_slopes(df, model_name, metrics)
+    out_df = slopes
     if rename_metrics_in_csv and use_lace_names:
-        out_df["metric"] = out_df["metric"].replace(DISPLAY_NAME_MAP)
+        out_df = slopes.assign(metric=slopes["metric"].replace(DISPLAY_NAME_MAP))
 
     out_df.to_csv(output_csv, index=False)
     logger.info(f"[✓] Saved slope summary → {output_csv}")
@@ -258,49 +235,10 @@ def compute_slopes_and_plots(
     make_plot("dlt_core")
     make_plot("dlt_full")
 
-    # -----------------------------
-    # SIDE-BY-SIDE
-    # -----------------------------
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4))
-
-    for ax, metric in zip(axes, ["dlt_core", "dlt_full"]):
-        shown_metric = display_name(metric)
-
-        sns.regplot(
-            data=df,
-            x=metric,
-            y="surprisal_base",
-            scatter_kws={"alpha": 0.4, "color": "C0"},
-            line_kws={"color": "C0"},
-            ax=ax,
-        )
-        sns.regplot(
-            data=df,
-            x=metric,
-            y="surprisal_instruct",
-            scatter_kws={"alpha": 0.4, "color": "C1"},
-            line_kws={"color": "C1"},
-            ax=ax,
-        )
-
-        b_slope, _ = np.polyfit(df[metric], df["surprisal_base"], 1)
-        i_slope, _ = np.polyfit(df[metric], df["surprisal_instruct"], 1)
-
-        ax.text(0.02, 0.98, f"Base slope = {b_slope:.4f}",
-                transform=ax.transAxes, fontsize=12, color="C0", va="top")
-        ax.text(0.02, 0.90, f"Instruct slope = {i_slope:.4f}",
-                transform=ax.transAxes, fontsize=12, color="C1", va="top")
-
-        ax.set_title(f"Slope Comparison — {shown_metric}")
-        ax.set_xlabel(shown_metric)
-        ax.set_ylabel("surprisal")
-        ax.legend([], [], frameon=False)
-
-    plt.tight_layout()
     side_by_side_name = "lace_side_by_side.pdf" if use_lace_names else "dlt_side_by_side.pdf"
     out = out_dir / side_by_side_name
-    plt.savefig(out, transparent=True)
-    plt.close()
+    names = {metric: display_name(metric) for metric in ("dlt_core", "dlt_full")}
+    plot_slope_comparison(df, slopes, names, out)
 
     logger.info(f"[✓] Saved {out.name}")
     logger.info("Done.")

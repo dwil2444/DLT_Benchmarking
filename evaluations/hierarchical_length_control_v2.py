@@ -5,15 +5,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 import pandas as pd
-import statsmodels.formula.api as smf
 from fire import Fire
 from scipy.stats import chi2
-from statsmodels.tools.sm_exceptions import PerfectSeparationError
 from tqdm import tqdm
 import os, csv
 
-from complexity_metrics.tokenizer_length import compute_tokenizer_length
 from dlt.complexity import compute_dlt_complexity_normalized
+from evaluations.logistic_regression import fit_logit
 from utils.logger import CustomLogger
 
 logger = CustomLogger(__name__)
@@ -192,6 +190,8 @@ def is_correct(
 
 def compute_length(text: str, model_name: Optional[str] = None) -> float:
     if model_name:
+        from complexity_metrics.tokenizer_length import compute_tokenizer_length
+
         return float(compute_tokenizer_length(text, model_name))
     return float(len(text.split()))
 
@@ -214,14 +214,15 @@ def build_dataframe(
 
     for rec in tqdm(records, desc="Computing features"):
         question = str(rec.get("question", ""))
+        gold_answer = rec.get("gold_answer", rec.get("gold_answers"))
         row = {
             "id": rec.get("id"),
             "question": question,
-            "gold_answer": rec.get("gold_answer"),
+            "gold_answer": gold_answer,
             "model_response": rec.get("model_response"),
             "correctness": is_correct(
                 rec.get("model_response"),
-                rec.get("gold_answer"),
+                gold_answer,
                 is_numeric=is_numeric,
                 is_freeform=is_freeform,
                 freeform_f1_threshold=freeform_f1_threshold,
@@ -263,17 +264,6 @@ def _validate_regression_inputs(df: pd.DataFrame, lace_metric: str) -> None:
 
     if df[lace_metric].nunique(dropna=True) < 2:
         raise ValueError(f"{lace_metric} is constant; logistic regression cannot be fit.")
-
-
-def _fit_logit(formula: str, df: pd.DataFrame, model_label: str):
-    try:
-        return smf.logit(formula, data=df).fit(disp=False)
-    except PerfectSeparationError as e:
-        raise ValueError(
-            f"{model_label} could not be fit because the data exhibits perfect separation."
-        ) from e
-    except Exception as e:
-        raise ValueError(f"{model_label} could not be fit: {e}") from e
 
 
 def _build_summary_df(model) -> pd.DataFrame:
@@ -325,10 +315,10 @@ def fit_hierarchical_length_control(
     full_formula = f"correctness ~ length + {lace_metric}"
 
     logger.info(f"Fitting baseline logistic regression: {baseline_formula}")
-    baseline_model = _fit_logit(baseline_formula, df, "Baseline model")
+    baseline_model = fit_logit(baseline_formula, df, "Baseline model")
 
     logger.info(f"Fitting full logistic regression: {full_formula}")
-    full_model = _fit_logit(full_formula, df, "Full model")
+    full_model = fit_logit(full_formula, df, "Full model")
 
     baseline_summary_df = _build_summary_df(baseline_model)
     full_summary_df = _build_summary_df(full_model)

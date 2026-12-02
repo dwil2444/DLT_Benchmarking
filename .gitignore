@@ -297,6 +297,11 @@ fabric.properties
 # *.png
 
 models/*
+/portaloutputs/
+/chatjson/
+/chatjson.tar.gz
+/outputs/
+/results_*/
 
 obj/*
 

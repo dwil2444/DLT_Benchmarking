@@ -1,0 +1,243 @@
+{
+  "simplification": [
+    {
+      "dataset": "asset",
+      "scores": "reproduction/features/asset_metrics_correlation.csv",
+      "sha256": "876985af0047659a93039eddd64d5b562f0b35dfd47c15f0d2fc50ee49ef5449",
+      "agreement": "human_agreement/asset_deltas.pdf",
+      "correlation": "construct_overlap/asset_correlation.pdf"
+    },
+    {
+      "dataset": "asset_syntax",
+      "scores": "reproduction/features/asset_syntax_metrics_correlation.csv",
+      "sha256": "16f335177b545e83a40b4b8a2a27a9b41ab3959e0a0d29aa4efce20f44df6ffe",
+      "agreement": "human_agreement/asset_syntax_deltas.pdf",
+      "correlation": "construct_overlap/asset_syntax_correlation.pdf"
+    },
+    {
+      "dataset": "wiki_auto",
+      "scores": "reproduction/features/wiki_auto_metrics_correlation.csv",
+      "sha256": "856bfe62b06714e9639cd6bcc4b51b2ce05a37f0b3f0def8e88128e08102b37e",
+      "agreement": "human_agreement/wikiauto_deltas.pdf",
+      "correlation": "construct_overlap/wikiauto_correlation.pdf"
+    }
+  ],
+  "surprisal": [
+    {
+      "dataset": "gsm8k",
+      "model": "meta-llama",
+      "base": "gsm8k/meta-llama/llama3.1_8b/meta-llama_base_gsm8k_answers.json",
+      "base_sha256": "b0f4b793e7932e88e8fadcadd29c9ece6b42e791d7422b3b51b568a1ed219696",
+      "instruct": "gsm8k/meta-llama/llama3.1_8b/meta-llama_instruct_gsm8k_answers.json",
+      "instruct_sha256": "3bea9c405a5c35e9878bcb383ecf47de10682fe0b82b852161db60072997567f",
+      "figure": "appendix/gsm8k_dist/meta-llama_surprisal_dist.pdf",
+      "slope_figure": "appendix/gsm8k_slopes/llama318b.pdf"
+    },
+    {
+      "dataset": "gsm8k",
+      "model": "mistralai",
+      "base": "gsm8k/mistralai/mistral7b/mistralai_base_gsm8k_answers.json",
+      "base_sha256": "45b7db770cbe1e362aff04d9cf1eff1f13da67baa1fd2cbd6f77f610dc1357c2",
+      "instruct": "gsm8k/mistralai/mistral7b/mistralai_instruct_gsm8k_answers.json",
+      "instruct_sha256": "318d03c71feb2cb564ac36afc0bc567ce6fd1407c887a0206a1d7af3e5629150",
+      "figure": "appendix/gsm8k_dist/mistralai_surprisal_dist.pdf",
+      "slope_figure": "appendix/gsm8k_slopes/mistral7b.pdf"
+    },
+    {
+      "dataset": "gsm8k",
+      "model": "allenai",
+      "base": "gsm8k/allenai/olmo3_7b/olmo_base_gsm8k_answers.json",
+      "base_sha256": "ac7ea1e9ac4878a88e703ea3ee2553b85677ce0e0a84b6d81cc3c291f80739b5",
+      "instruct": "gsm8k/allenai/olmo3_7b/olmo_instruct_gsm8k_answers.json",
+      "instruct_sha256": "e3e97f0f02bfb12ce6fb3588cd40f825f21a419987291a177a027924b3b017b9",
+      "figure": "appendix/gsm8k_dist/olmo_surprisal_dist.pdf",
+      "slope_figure": "appendix/gsm8k_slopes/olmo37b.pdf"
+    },
+    {
+      "dataset": "gsm8k",
+      "model": "Qwen",
+      "base": "gsm8k/Qwen/qwen2.5_7b/Qwen_base_gsm8k_answers.json",
+      "base_sha256": "04f16c663b3d1e0291ca1d39ec7639cff0d07a61824a436aa1f231a6e6c13361",
+      "instruct": "gsm8k/Qwen/qwen2.5_7b/Qwen_instruct_gsm8k_answers.json",
+      "instruct_sha256": "d8478fc1f32948550b058403d497caf913b4a3ee24e6e7d3fc48148f494bb15c",
+      "figure": "appendix/gsm8k_dist/Qwen_surprisal_dist.pdf",
+      "slope_figure": "appendix/gsm8k_slopes/qwen257b.pdf"
+    },
+    {
+      "dataset": "mmlu",
+      "model": "meta-llama",
+      "base": "mmlu/meta-llama/llama3.1_8b/meta-llama_base_mmlu_answers.json",
+      "base_sha256": "2b73bbc989d0a5984a4b0206228b5b8f967f7fc1569af73d93f87306c4b8b84b",
+      "instruct": "mmlu/meta-llama/llama3.1_8b/meta-llama_instruct_mmlu_answers.json",
+      "instruct_sha256": "bf29c87b93e46f5adbe168a71a155a9751e8a205dd53ff159fdea0ca30279aad",
+      "figure": "appendix/mmlu_dist/llama318b.pdf",
+      "slope_figure": "appendix/mmlu_slopes/llama318b.pdf"
+    },
+    {
+      "dataset": "mmlu",
+      "model": "mistralai",
+      "base": "mmlu/mistralai/mistral_7b/mistralai_base_mmlu_answers.json",
+      "base_sha256": "5cc288530dbc12956218e0357773009c2bc39ea63812c3acc7b4a1585296d785",
+      "instruct": "mmlu/mistralai/mistral_7b/mistralai_instruct_mmlu_answers.json",
+      "instruct_sha256": "349cd04db13b11323d498e4dde5f6c1ffe9834c68df8a5ea5cdc60bedf54d687",
+      "figure": "appendix/mmlu_dist/mistral7b.pdf",
+      "slope_figure": "appendix/mmlu_slopes/mistral7b.pdf"
+    },
+    {
+      "dataset": "mmlu",
+      "model": "allenai",
+      "base": "mmlu/allenai/olmo3_7b/allenai_base_mmlu_answers.json",
+      "base_sha256": "72e2b1383b613215f0a97601a6e01653415c3fe92491a9a38f45ae336b403baa",
+      "instruct": "mmlu/allenai/olmo3_7b/allenai_instruct_mmlu_answers.json",
+      "instruct_sha256": "0def26c71c69eb3f545fef936c5aaaaf7afaaab8f87ca7431561846d55382e57",
+      "figure": "appendix/mmlu_dist/olmo37b.pdf",
+      "slope_figure": "appendix/mmlu_slopes/olmo37b.pdf"
+    },
+    {
+      "dataset": "mmlu",
+      "model": "Qwen",
+      "base": "mmlu/Qwen/qwen2.5_7b/Qwen_base_mmlu_answers.json",
+      "base_sha256": "0f3483f9735e5872d96dfbf57d20689cbe59df922d84a6b4fac078ec86adef6a",
+      "instruct": "mmlu/Qwen/qwen2.5_7b/Qwen_instruct_mmlu_answers.json",
+      "instruct_sha256": "4eecdc183a37d8120c4e097bbc9bd7f85893b0d5be7618377564472cc5f884df",
+      "figure": "appendix/mmlu_dist/qwen257b.pdf",
+      "slope_figure": "appendix/mmlu_slopes/qwen257b.pdf"
+    },
+    {
+      "dataset": "supergpqa",
+      "model": "meta-llama",
+      "base": "supergpqa/meta-llama/llama3.1_8b/meta-llama_base_supergpqa_answers.json",
+      "base_sha256": "2a53c4f23c0b8f5181730544fd7a7772861799824631102206aa512e4edad824",
+      "instruct": "supergpqa/meta-llama/llama3.1_8b/meta-llama_instruct_supergpqa_answers.json",
+      "instruct_sha256": "156894b303f6a9391b8eadbf3956fc3587ef4553fa37216c969a5ed7f74b5b1d",
+      "figure": "appendix/spgpqa_dist/llama318b.pdf",
+      "slope_figure": "appendix/spgpqa_slopes/llama318b.pdf"
+    },
+    {
+      "dataset": "supergpqa",
+      "model": "mistralai",
+      "base": "supergpqa/mistralai/mistral7b/mistralai_base_supergpqa_answers.json",
+      "base_sha256": "c61827da52072a1abac17b57c22ba3987fdc09b1162d352d6131ad25747573fa",
+      "instruct": "supergpqa/mistralai/mistral7b/mistralai_instruct_supergpqa_answers.json",
+      "instruct_sha256": "fdb28d10b27db21cd10b67a827c507c8067609931c64dcca764216533b967c9d",
+      "figure": "appendix/spgpqa_dist/mistral7b.pdf",
+      "slope_figure": "appendix/spgpqa_slopes/mistral7b.pdf"
+    },
+    {
+      "dataset": "supergpqa",
+      "model": "allenai",
+      "base": "supergpqa/allenai/olmo3_7b/allenai_base_supergpqa_answers.json",
+      "base_sha256": "ad34ef41b2604f81c1230ee135343ec2adef281f7bdc0ce11ff71023923aa24a",
+      "instruct": "supergpqa/allenai/olmo3_7b/allenai_instruct_supergpqa_answers.json",
+      "instruct_sha256": "d8de1e2740ab1d2376f640f9e2fcc77d0601d5646c7ec7d9ed46d6777a4b483f",
+      "figure": "appendix/spgpqa_dist/olmo37b.pdf",
+      "slope_figure": "appendix/spgpqa_slopes/olmo37b.pdf"
+    },
+    {
+      "dataset": "supergpqa",
+      "model": "Qwen",
+      "base": "supergpqa/Qwen/qwen2.5_7b/Qwen_base_supergpqa_answers.json",
+      "base_sha256": "14927681a396a15fbd2a3f8fb15cd174027f9b8829058480f2ac11d3d3519c88",
+      "instruct": "supergpqa/Qwen/qwen2.5_7b/Qwen_instruct_supergpqa_answers.json",
+      "instruct_sha256": "7f75e8e3f7a170c0b0d7f0eb34e00260809d8a93cfbf4821a1c0ef6dbe916ee7",
+      "figure": "appendix/spgpqa_dist/qwen257b.pdf",
+      "slope_figure": "appendix/spgpqa_slopes/qwen257b.pdf"
+    }
+  ],
+  "controls": {
+    "results": "reproduction/features/alternative_controls.csv",
+    "sha256": "f7208feac8580ae6f39f7a0f0573b208c22d832e1947d161ea27dc073b214a50",
+    "figures": {
+      "mdl": {
+        "label": "Mean Dependency Length",
+        "likelihood_ratio": "lace_lrt_beyond_mdl.pdf",
+        "coefficient": "appendix_mdl_coefficient_plot.pdf"
+      },
+      "tunit_len": {
+        "label": "Mean T-unit Length",
+        "likelihood_ratio": "lace_lrt_beyond_tunit_len.pdf",
+        "coefficient": "appendix_tunit_coefficient_plot.pdf"
+      },
+      "sub_clause": {
+        "label": "Subordinate Clauses",
+        "likelihood_ratio": "lace_lrt_beyond_sub_clause.pdf",
+        "coefficient": "appendix_subclause_coefficient_plot.pdf"
+      }
+    }
+  },
+  "token-lengths": {
+    "length_counts": "reproduction/features/tokenizer_length_counts.csv",
+    "sha256": "88c8f82df3533554a3f5fca5ca53ad0ec6ef0d2e67a84c2a2db4fae6ac72768a",
+    "figure": "appendix/tokenized_length_distributions.pdf",
+    "tokenizers": {
+      "allenai/OLMo-3-7B-Instruct": "6e5971d9eba42665f5bd5a0fcf047f299ce1dccc",
+      "Qwen/Qwen2.5-7B-Instruct": "a09a35458c702b33eeacc393d103063234e8bc28",
+      "mistralai/Mistral-7B-Instruct-v0.3": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+      "meta-llama/Llama-3.1-8B-Instruct": "0e9e39f249a16976918f6564b8830bc894c89659"
+    }
+  },
+  "slopes": {
+    "gsm8k": {
+      "scores": "reproduction/features/Qwen_lace_core_gsm8k_df.csv",
+      "sha256": "d2346ab10e75d9a53fc34b7c4f6b10e611b8767296c374301c719b00cd72a478",
+      "dual_space": "complexity_surprisal/gsm8k_slope_shift.pdf"
+    },
+    "mmlu": {
+      "scores": "reproduction/features/Qwen_lace_core_mmlu_df.csv",
+      "sha256": "7116e3b2d0de5778b1fcdf9408604f5f26d325de4131c59b20c2aa692bd8bfd8",
+      "dual_space": "complexity_surprisal/mmlu_shift_dlt.pdf"
+    },
+    "supergpqa": {
+      "scores": "reproduction/features/Qwen_lace_core_supergpqa_df.csv",
+      "sha256": "3081e143fa95107301fe625ae1c1713d95cbd33032ba08e7765f1434937c3ddd",
+      "dual_space": "complexity_surprisal/supergpqa_shift_dlt.pdf"
+    }
+  },
+  "accuracy": {
+    "datasets": [
+      "supergpqa",
+      "mmlu",
+      "gsm8k"
+    ],
+    "gsm8k_data": "data/gsm8k/eval.json",
+    "gsm8k_sha256": "8301007cf8b750dbaa193f18cd9750ace5b3193e898cf5a91894f4b7f9b53303",
+    "top_p": 0.2,
+    "n_reps": 1000,
+    "seed": 0,
+    "length_method": "whitespace"
+  },
+  "length-plots": [
+    {
+      "data": "reproduction/features/lrt_plot_data.csv",
+      "sha256": "133725f25415d22171d65cc2f12842fe02b3fa774c2a061e43c2d21edbd617a5",
+      "git_source_blob": "51c793b7b516bf7e9e5b5ca55d3f2b8d8446c01b",
+      "kind": "lr",
+      "backend": "pdf",
+      "figure": "lrt_plot.pdf"
+    },
+    {
+      "data": "reproduction/features/coefficient_plot_data.csv",
+      "sha256": "66840b6dba43e04cc91fc29b0140b3e50e54b94b2af8433926f427a48339cafe",
+      "git_source_blob": "3c74182f129cabcf0a077531ef038755eb09e522",
+      "kind": "coefficient",
+      "backend": "pdf",
+      "figure": "coefficient_plot.pdf"
+    },
+    {
+      "data": "reproduction/features/appendix_lrt_plot_data.csv",
+      "sha256": "302ddddf09dec10e58725cab1a0e17b07b775262866daa303a04ea1d3383fbd8",
+      "git_source_blob": "23b4ad77c6f72815e10d439dc61aef29099b7649",
+      "kind": "lr",
+      "backend": "Agg",
+      "figure": "appendix_lrt_plot.pdf"
+    },
+    {
+      "data": "reproduction/features/appendix_coefficient_plot_data.csv",
+      "sha256": "6db80b7f003469484f71ed9b3ab16988f2076308605dc2db30c21fd5e579b397",
+      "git_source_blob": "0cd25370c24728d4ecd8ca399b707c8dceab40f0",
+      "kind": "coefficient",
+      "backend": "Agg",
+      "figure": "appendix_coefficient_plot.pdf"
+    }
+  ]
+}

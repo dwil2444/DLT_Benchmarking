@@ -1,4 +1,4 @@
-from evaluations.benchmark_syntactic_metrics import plot_positive_deltas, plot_correlations
+from evaluations.simplification_plots import plot_positive_deltas, plot_correlations
 import pandas as pd
 import fire
 

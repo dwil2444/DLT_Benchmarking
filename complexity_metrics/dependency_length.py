@@ -15,8 +15,10 @@ def compute_mean_dependency_length(text: str, lang: str = "en") -> float:
     Returns:
         float: Mean dependency length. 0.0 if no dependencies.
     """
-    nlp = get_nlp(lang)
-    doc = nlp(text)
+    return mean_dependency_length_from_doc(get_nlp(lang)(text))
+
+
+def mean_dependency_length_from_doc(doc) -> float:
     dep_lengths = []
 
     for sent in doc.sents:

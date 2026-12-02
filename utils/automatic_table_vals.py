@@ -27,7 +27,10 @@ def get_table_vals(results_type:str, model_name:str, coef_csv_path:str, lr_stats
 
                 metric = row[2].split("_")[1]
                 coef = float(row[3])
-                significant = eval(row[4]) #https://www.geeksforgeeks.org/python/python-convert-string-truth-values-to-boolean/
+                value = row[4].strip().lower()
+                if value not in {"true", "false"}:
+                    raise ValueError(f"Invalid significance flag {row[4]!r}")
+                significant = value == "true"
                 print(significant)
 
                 if coef < 0.0 and significant:
@@ -104,5 +107,5 @@ if __name__ == "__main__":
     fire.Fire(get_table_vals)
 
 
-coef_csv_path = "outputs/appendix_coefficient_data_main.csv"
-lr_stats_path = "outputs/appendix_lr_statistics_data_main.csv"
+coef_csv_path = "legacy/outputs/appendix_coefficient_data_main.csv"
+lr_stats_path = "legacy/outputs/appendix_lr_statistics_data_main.csv"

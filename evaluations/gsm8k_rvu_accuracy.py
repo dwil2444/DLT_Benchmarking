@@ -26,7 +26,7 @@ from dlt.complexity import compute_dlt_complexity_normalized
 from complexity_metrics.tunit_length import compute_mean_tunit_length
 from complexity_metrics.dependency_length import compute_mean_dependency_length
 from complexity_metrics.num_sub_clauses import count_subordinate_clauses
-from complexity_metrics.tokenizer_length import compute_tokenizer_length
+from evaluations.hard_vs_random import estimate_deltas
 from spacy.lang.en.stop_words import STOP_WORDS
 
 logger = CustomLogger(__name__)
@@ -85,6 +85,9 @@ def compute_all_metrics(text: str, model_name: str = None) -> dict:
         "mdl": safe_compute(compute_mean_dependency_length, text),
         "sub_clause": safe_compute(count_subordinate_clauses, text),
     }
+    if model_name:
+        from complexity_metrics.tokenizer_length import compute_tokenizer_length
+
     metrics["length"] = (
         safe_compute(lambda t: compute_tokenizer_length(t, model_name), text)
         if model_name else
@@ -143,7 +146,6 @@ def hard_vs_random_analysis(
     seed=0,
 ):
 
-    rng = np.random.default_rng(seed)
     os.makedirs(output_dir, exist_ok=True)
 
     dataset = load_json(dataset_path)
@@ -184,57 +186,13 @@ def hard_vs_random_analysis(
         df = df[mask].reset_index(drop=True)
         logger.info(f"After lexical HDR control: {len(df)} examples")
 
-    summary, deltas_all = [], []
-
-    for metric in complexity_metrics:
-        if metric not in df or df[metric].nunique() < 2:
-            continue
-
-        df_sorted = df.sort_values(metric, ascending=False)
-        n_hard = int(np.ceil(top_p * len(df)))
-        hard_df = df_sorted.head(n_hard)
-
-        Y_hard = hard_df["accuracy"].mean()
-
-        deltas = []
-        for r in range(n_reps):
-            rand_df = df.sample(n=n_hard, replace=False, random_state=rng.integers(1e9))
-            delta = rand_df["accuracy"].mean() - Y_hard
-            deltas.append(delta)
-            deltas_all.append({
-                "complexity_metric": metric,
-                "perf_metric": "accuracy",
-                "rep": r,
-                "delta": delta,
-                "model_name": model_name,
-            })
-
-        deltas = np.array(deltas)
-        p_one_sided = (1 + (deltas <= 0).sum()) / (len(deltas) + 1)
-        ci_low, ci_high = np.percentile(deltas, [2.5, 97.5])
-
-        summary.append({
-            "complexity_metric": metric,
-            "perf_metric": "accuracy",
-            "n_total": len(df),
-            "n_hard": n_hard,
-            "mean_random": df["accuracy"].mean(),
-            "mean_hard": Y_hard,
-            "delta_mean": deltas.mean(),
-            "delta_std": deltas.std(ddof=1),
-            "ci_low": ci_low,
-            "ci_high": ci_high,
-            "p_one_sided": p_one_sided,
-            "n_reps": n_reps,
-            "model_name": model_name,
-        })
+    summary_df, deltas_df = estimate_deltas(df, model_name, complexity_metrics, top_p, n_reps, seed)
 
     prefix = model_name
-    pd.DataFrame(deltas_all).to_csv(
+    deltas_df.to_csv(
         Path(output_dir) / f"{prefix}_hard_vs_random_deltas_all.csv",
         index=False,
     )
-    summary_df = pd.DataFrame(summary)
     summary_df.to_csv(
         Path(output_dir) / f"{prefix}_hard_vs_random_summary.csv",
         index=False,
@@ -259,6 +217,7 @@ def main(
     hdr_coverage: float = 1.0,
     control_for_lexical: bool = False,
     output_dir: str = "hard_vs_random_out",
+    seed: int = 0,
 ):
     hard_vs_random_analysis(
         dataset_path=dataset_path,
@@ -269,6 +228,7 @@ def main(
         hdr_coverage=hdr_coverage,
         control_for_lexical=control_for_lexical,
         output_dir=output_dir,
+        seed=seed,
     )
 
 

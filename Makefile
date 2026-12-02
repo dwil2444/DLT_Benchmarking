@@ -4,6 +4,8 @@ HOSTNAME := $(shell hostname)
 PYTHON := $(shell which python) # set to active venv
 LOG_DIR := $(ROOT_DIR)/.dump
 OUTPUT_DIR := $(ROOT_DIR)/outputs
+ARCHIVED_OUTPUT_DIR := $(ROOT_DIR)/legacy/outputs
+EXPERIMENT_INPUT_DIR ?= $(OUTPUT_DIR)
 
 #supergpqa mmlu quoref cola drop gsm8k sciqa
 
@@ -24,6 +26,46 @@ CONFIG ?= local
 init_dirs:
 	mkdir -p "$(OUTPUT_DIR)"
 	mkdir -p "$(LOG_DIR)"
+
+ANSWER_DIR ?= chatjson
+ANSWER_ARCHIVE ?= chatjson.tar.gz
+
+.PHONY: answer_bundle paper paper-lrt paper-length-plots paper-simplification paper-surprisal paper-controls paper-token-lengths paper-slopes paper-accuracy
+answer_bundle:
+	@if [ ! -d "$(ANSWER_DIR)" ] && [ ! -f "$(ANSWER_ARCHIVE)" ]; then \
+		printf 'Error: answer directory "%s" and archive "%s" are missing.\n' "$(ANSWER_DIR)" "$(ANSWER_ARCHIVE)" >&2; \
+		exit 1; \
+	fi
+	$(PYTHON) -m reproduction.answer_bundle --archive "$(ANSWER_ARCHIVE)" --answers-dir "$(ANSWER_DIR)"
+
+paper:
+	@if [ ! -d "$(ANSWER_DIR)" ]; then \
+		$(MAKE) answer_bundle; \
+	fi && $(MAKE) paper-length-plots paper-simplification paper-controls paper-token-lengths paper-surprisal paper-slopes paper-accuracy
+
+paper-lrt:
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.length_control --plots
+
+paper-simplification:
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures simplification
+
+paper-surprisal:
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures surprisal --answers-dir "$(ANSWER_DIR)"
+
+paper-controls:
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures controls
+
+paper-length-plots:
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures length-plots
+
+paper-token-lengths:
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures token-lengths
+
+paper-slopes:
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures slopes --answers-dir "$(ANSWER_DIR)"
+
+paper-accuracy:
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.accuracy --answers-dir "$(ANSWER_DIR)"
 
 
 dlt_cefr_eval: init_dirs
@@ -66,15 +108,15 @@ benchmark: init_dirs
 		
 	exit
 
-benchmark_plots_only:
-	$(PYTHON) -m evaluations.benchmark_plotting_only --input_csv "$(OUTPUT_DIR)/$(DATASET_NAME)_metrics_correlation.csv" \
+benchmark_plots_only: init_dirs
+	$(PYTHON) -m evaluations.benchmark_plotting_only --input_csv "$(EXPERIMENT_INPUT_DIR)/$(DATASET_NAME)_metrics_correlation.csv" \
 	--delta_output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_metrics_correlation_deltas.pdf" \
 	--correlation_output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_metrics_correlation.pdf" \
 	--dataset_name $(DATASET_NAME)
 
 
-multisim_results:
-	$(PYTHON) -m evaluations.multisim_results_breakdown  --csv_path "outputs/multisim_metrics_correlation.csv" \
+multisim_results: init_dirs
+	$(PYTHON) -m evaluations.multisim_results_breakdown  --csv_path "$(or $(wildcard $(EXPERIMENT_INPUT_DIR)/multisim_metrics_correlation.csv),$(ARCHIVED_OUTPUT_DIR)/multisim_metrics_correlation.csv)"
 
 
 compute_CEFR_complexities_cg:
@@ -135,9 +177,9 @@ batch_base_qa: init_dirs
         > $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_bbrp.log 2> $(LOG_DIR)/$(ALIGNMENT)_$(DATASET_NAME)_bbrp.err
 		
 
-quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
+quoref_bin_eval: init_dirs
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
-	$(PYTHON) -m evaluations.qa_bin_eval_fixed --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
+	$(PYTHON) -m evaluations.qa_bin_eval_fixed --input_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)/$(MODEL_ID)_outputs_LC" \
 		--text_field "question" \
 		--n_bins 6 \ > $(LOG_DIR)/eqbe.log 2> $(LOG_DIR)/eqbe.err \
@@ -147,9 +189,9 @@ quoref_bin_eval: #find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf
 		--auto_ylim True
 
 
-stratified_entropy:
+stratified_entropy: init_dirs
 	@echo "Stratified Entropy v Complexity analysis for $(MODEL_ID)"
-	$(PYTHON) -m evaluations.rvu_analysis --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+	$(PYTHON) -m evaluations.rvu_analysis --input_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--value_field "entropy" \
 		--n_bins 4 > $(LOG_DIR)/eervu.log 2> $(LOG_DIR)/eervu.err
@@ -160,9 +202,9 @@ stratified_entropy:
 		--plot_filename "$(MODEL_ID)_rvs_entropy.pdf" > $(LOG_DIR)/eep.log 2> $(LOG_DIR)/eep.err
 
 
-stratified_surprisal:
+stratified_surprisal: init_dirs
 	@echo "Stratified Surprisal v Complexity analysis for $(MODEL_ID)"
-	$(PYTHON) -m evaluations.rvu_analysis --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+	$(PYTHON) -m evaluations.rvu_analysis --input_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--value_field "surprisal" \
 		--n_bins 4 > $(LOG_DIR)/eervus.log 2> $(LOG_DIR)/eervus.err
@@ -173,10 +215,10 @@ stratified_surprisal:
 		--plot_filename "$(MODEL_ID)_rvs_surprisal.pdf" > $(LOG_DIR)/eeps.log 2> $(LOG_DIR)/eeps.err
 
 
-quoref_bin_entropy:
+quoref_bin_entropy: init_dirs
 	@echo "Creating Plot for Entropy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
+	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_quoref_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--text_field "question" \
 		--n_bins 8 \
@@ -184,34 +226,34 @@ quoref_bin_entropy:
 
 
 
-srl_bin_eval:
+srl_bin_eval: init_dirs
 	@echo "Creating Plot for Accuracy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(OUTPUT_DIR)/qasrl_answers.json"  \
+	$(PYTHON) -m evaluations.qa_bin_eval --input_path "$(EXPERIMENT_INPUT_DIR)/qasrl_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--text_field "question" \
 		--title "$(MODEL_ID) QASRL" > $(LOG_DIR)/eqsrl.log 2> $(LOG_DIR)/eqsrl.err
 
 
-srl_bin_entropy:
+srl_bin_entropy: init_dirs
 	@echo "Creating SRL Plot for Accuracy per Bin: $(MODEL_ID)"
 	find $(OUTPUT_DIR) -type f -name "*bins*" | xargs -I {} rm -rf {}
-	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(OUTPUT_DIR)/qasrl_answers.json"  \
+	$(PYTHON) -m evaluations.qa_bin_entropy --input_path "$(EXPERIMENT_INPUT_DIR)/qasrl_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--text_field "question" \
 		--title "$(MODEL_ID) QASRL" > $(LOG_DIR)/eqsrl.log 2> $(LOG_DIR)/eqsrl.err
 
-complexity_skew: 
+complexity_skew: init_dirs
 	@echo "Distribution Skew Analysis for $(DATASET_NAME)"
-	$(PYTHON) -m utils.complexity_distributions --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json"  \
+	$(PYTHON) -m utils.complexity_distributions --input_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json"  \
 		--output_dir  "$(OUTPUT_DIR)" \
 		--model_name "$(MODEL_ID)" \
 		--plot_filename "$(DATASET_NAME)_complexity_distributions.pdf" \
 		--stats_filename "$(DATASET_NAME)_complexity_stats.csv" > $(LOG_DIR)/ucd.log 2> $(LOG_DIR)/ucd.err
 
-entropy_complexity_tradeoff:
+entropy_complexity_tradeoff: init_dirs
 	@echo "Entropy Tradeoff Analysis for $(MODEL_ID)"
-	$(PYTHON) -m utils.complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+	$(PYTHON) -m utils.complexity_tradeoff --input_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
 		--stats_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity.csv" \
 		--target_metric "entropy" \
 		--hdr_coverage 0.38 \
@@ -219,9 +261,10 @@ entropy_complexity_tradeoff:
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_entropy_complexity.pdf" > $(LOG_DIR)/uect.log 2> $(LOG_DIR)/uect.err
 
 
-surprisal_complexity_tradeoff:
+surprisal_complexity_tradeoff: init_dirs
+	mkdir -p "results_$(DATASET_NAME)"
 	@echo "Surprisal Tradeoff Analysis for $(MODEL_ID)"
-	$(PYTHON) -m utils.complexity_tradeoff --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+	$(PYTHON) -m utils.complexity_tradeoff --input_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
 		--stats_path "results_$(DATASET_NAME)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.csv" \
 		--target_metric "surprisal" \
 		--hdr_coverage 0.38 \
@@ -229,8 +272,8 @@ surprisal_complexity_tradeoff:
 		--output_path "results_$(DATASET_NAME)/$(DATASET_NAME)_$(MODEL_ID)_surprisal_complexity.pdf" > $(LOG_DIR)/usct.log 2> $(LOG_DIR)/usct.err
 
 
-slope_intercept_plots:
-	$(PYTHON) -m utils.plot_slopes_and_intercepts --output_dir $(OUTPUT_DIR) \
+slope_intercept_plots: init_dirs
+	$(PYTHON) -m utils.plot_slopes_and_intercepts --output_dir "$(EXPERIMENT_INPUT_DIR)" \
 	--datasets ["squad"] \
 	--target_metric "surprisal" > $(LOG_DIR)/slint.log 2> $(LOG_DIR)/slint.err \
 	--lexical_filtering True
@@ -239,7 +282,7 @@ slope_intercept_plots:
 
 mcq_eval: init_dirs # generate box plots
 	@echo "Generating Box Plots for $(MODEL_ID) in $(OUTPUT_DIR)"
-	$(PYTHON) -m evaluations.mcqa_rvu_accuracy --input_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(ALIGNMENT)_$(DATASET_NAME)_answers.json" \
+	$(PYTHON) -m evaluations.mcqa_rvu_accuracy --input_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_$(ALIGNMENT)_$(DATASET_NAME)_answers.json" \
 		--model_name "$(MODEL_ID)" \
 		--top_p 0.20 \
 		--output_dir "$(OUTPUT_DIR)" > $(LOG_DIR)/era.log 2> $(LOG_DIR)/era.err
@@ -252,7 +295,7 @@ mcq_eval: init_dirs # generate box plots
 
 gsm8k_eval: init_dirs # generate box plots
 	@echo "Generating Box Plots for $(MODEL_ID) in $(OUTPUT_DIR)"
-	$(PYTHON) -m evaluations.gsm8k_rvu_accuracy --model_answers_path "$(OUTPUT_DIR)/$(MODEL_ID)_$(ALIGNMENT)_$(DATASET_NAME)_answers.json" \
+	$(PYTHON) -m evaluations.gsm8k_rvu_accuracy --model_answers_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_$(ALIGNMENT)_$(DATASET_NAME)_answers.json" \
 		--dataset_path "$(ROOT_DIR)/data/$(DATASET_NAME)/eval.json" \
 		--model_name "$(MODEL_ID)" \
 		--top_p 0.20 \
@@ -265,25 +308,25 @@ gsm8k_eval: init_dirs # generate box plots
 sensitivity_eval: init_dirs
 	@echo "Generating Sensitivity Analysis for $(MODEL_ID) in $(OUTPUT_DIR)"
 	$(PYTHON) -m utils.compute_dlt_slopes \
-		--base_json "$(OUTPUT_DIR)/$(MODEL_ID)_base_$(DATASET_NAME)_answers.json" \
-		--instruct_json "$(OUTPUT_DIR)/$(MODEL_ID)_instruct_$(DATASET_NAME)_answers.json" \
+		--base_json "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_base_$(DATASET_NAME)_answers.json" \
+		--instruct_json "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_instruct_$(DATASET_NAME)_answers.json" \
 		--model_name "$(MODEL_ID)" \
 		--output_csv "$(OUTPUT_DIR)/$(DATASET_NAME)_$(MODEL_ID)_base_instruct_slopes.csv" \
 		--output_dir "$(OUTPUT_DIR)/$(MODEL_ID)_plots_no_hdr" \
 		> $(LOG_DIR)/compute_dlt_slopes.log 2> $(LOG_DIR)/compute_dlt_slopes.err
 
 	$(PYTHON) -m utils.surprisal_alignment_dist \
-		--base_json "$(OUTPUT_DIR)/$(MODEL_ID)_base_$(DATASET_NAME)_answers.json" \
-		--instruct_json "$(OUTPUT_DIR)/$(MODEL_ID)_instruct_$(DATASET_NAME)_answers.json" \
+		--base_json "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_base_$(DATASET_NAME)_answers.json" \
+		--instruct_json "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_instruct_$(DATASET_NAME)_answers.json" \
 		--output_dir "$(OUTPUT_DIR)/$(MODEL_ID)_surprisal" \
 		--plot_filename "$(MODEL_ID)_surprisal_dist.pdf" \
 		--stats_filename "$(MODEL_ID)_surprisal_stats.csv" \
 		> $(LOG_DIR)/surprisal_alignment_dist.log 2> $(LOG_DIR)/surprisal_alignment_dist.err
 
 
-dual_space_plots_base_vs_instruct:
+dual_space_plots_base_vs_instruct: init_dirs
 	@echo "Generating Dual Space Plots for Base vs Instruct Models: $(MODEL_ID)"
-	$(PYTHON) -m utils.dual_space_rlhf --dir_path $(OUTPUT_DIR)/$(DATASET_NAME)_dual_space \
+	$(PYTHON) -m utils.dual_space_rlhf --dir_path "$(EXPERIMENT_INPUT_DIR)/$(DATASET_NAME)_dual_space" \
 		--output_path "$(OUTPUT_DIR)/$(DATASET_NAME)_dual_space_base_instruct.pdf" > $(LOG_DIR)/dspbi.log 2> $(LOG_DIR)/dspbi.err
 
 
@@ -312,11 +355,11 @@ dual_space_plots_base_vs_instruct:
 # 	--freeform_f1_threshold 1.0
 
 
-model_dataset_lrt_analysis_v2:
+model_dataset_lrt_analysis_v2: init_dirs
 	$(PYTHON) -m evaluations.hierarchical_length_control_v2 \
-	--input_path outputs/$(MODEL_ID)_$(DATASET_NAME)_answers.json \
-	--df_output_dir "outputs/appendix_lrt_results" \
-	--lr_stats_dir "outputs/appendix_lr_stats" \
+	--input_path "$(EXPERIMENT_INPUT_DIR)/$(MODEL_ID)_$(DATASET_NAME)_answers.json" \
+	--df_output_dir "$(OUTPUT_DIR)/appendix_lrt_results" \
+	--lr_stats_dir "$(OUTPUT_DIR)/appendix_lr_stats" \
 	--model_id $(MODEL_ID) \
 	--dataset $(DATASET_NAME) \
 	--model_name $(MODEL) \
@@ -327,33 +370,33 @@ model_dataset_lrt_analysis_v2:
 	
 
 
-plot_lrt:
+plot_lrt: init_dirs
 
 	$(PYTHON) -m utils.combine_lrt_files \
 	--file_type "coefficient" \
-	--dir_name "outputs/appendix_lrt_results" \
-	--outfile_path "outputs/appendix_coefficient_data.csv"
+	--dir_name "$(EXPERIMENT_INPUT_DIR)/appendix_lrt_results" \
+	--outfile_path "$(OUTPUT_DIR)/appendix_coefficient_data.csv"
 
 	$(PYTHON) -m utils.combine_lrt_files \
 	--file_type "lr_stat" \
-	--dir_name "outputs/appendix_lr_stats" \
-	--outfile_path "outputs/appendix_lr_statistics_data.csv"
+	--dir_name "$(EXPERIMENT_INPUT_DIR)/appendix_lr_stats" \
+	--outfile_path "$(OUTPUT_DIR)/appendix_lr_statistics_data.csv"
 
 	$(PYTHON) -m utils.coef_plots \
-	--csv_path outputs/appendix_coefficient_data.csv \
+	--csv_path "$(OUTPUT_DIR)/appendix_coefficient_data.csv" \
 	--outfile_path "appendix_coefficient_plot.pdf" \
-	--output_dir outputs
+	--output_dir "$(OUTPUT_DIR)"
 
 	$(PYTHON) -m utils.lrt_plot \
-	--csv_path outputs/appendix_lr_statistics_data.csv \
-	--output_name outputs/appendix_lrt_plot.pdf
+	--csv_path "$(OUTPUT_DIR)/appendix_lr_statistics_data.csv" \
+	--output_name "$(OUTPUT_DIR)/appendix_lrt_plot.pdf"
 
 
 get_table_values:
 	$(PYTHON) -m utils.automatic_table_vals --results_type "main_paper" \
 	--model_name "LLaMA-3-8B" \
-	--coef_csv_path "outputs/appendix_coefficient_data_main.csv" \
-	--lr_stats_path "outputs/appendix_lr_statistics_data_main.csv"
+	--coef_csv_path "$(ARCHIVED_OUTPUT_DIR)/appendix_coefficient_data_main.csv" \
+	--lr_stats_path "$(ARCHIVED_OUTPUT_DIR)/appendix_lr_statistics_data_main.csv"
 
 
 
@@ -363,9 +406,6 @@ analysis_pipeline: surprisal_complexity_tradeoff
 default: all
 
 
+.PHONY: clean
 clean:
-	find . -type d -name "*__pycache__*" | xargs -I {} rm -rf {}
-	find $(ROOT_DIR)/data -type f -name "*.json" | xargs -I {} rm -rf {}
-	rm -rf *.png *.pdf *.err *.log
-	rm -rf $(LOG_DIR)
-	rm -rf $(OUTPUT_DIR)
+	rm -rf -- build/paper
