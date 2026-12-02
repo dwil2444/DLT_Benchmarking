@@ -2,7 +2,10 @@
 
 **Dane Williamson, Caroline Gihlstorf, and Yangfeng Ji** · University of Virginia
 
-[Manuscript snapshot](lace_eacl_27.pdf)
+[![Paper manuscript PDF](https://img.shields.io/badge/Paper-manuscript-2563eb)](legacy/lace_eacl_27.pdf)
+[![Reproduce with make paper](https://img.shields.io/badge/Reproduce-make_paper-0f766e)](#reproduce-the-paper-results)
+[![Saved answer bundle setup](https://img.shields.io/badge/Saved_answers-bundle_setup-7c3aed)](#data-and-saved-model-outputs)
+[![Python 3.9 setup](https://img.shields.io/badge/Python-3.9-3776AB?logo=python&logoColor=white)](#setup)
 
 This repository contains the implementation of LACE and the workflows for reproducing the paper's experiments. LACE-Core measures the memory load and integration cost of syntactic dependencies. LACE-Full adds the cost of introducing discourse referents. The paper evaluates both metrics on human sentence simplification judgments, their relationship to other complexity measures, and their ability to predict language-model difficulty.
 
