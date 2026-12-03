@@ -53,7 +53,7 @@ The repository includes [`chatjson.tar.gz`](chatjson.tar.gz) with the **27 saved
 
 ## Reproduce the paper results
 
-Run `make paper` from the repository root. It uses an existing `chatjson/` directory or extracts `chatjson.tar.gz` before running the analysis. If both are missing, Make exits with an error before starting any analysis.
+Run `make paper` from the repository root. It uses an existing `chatjson/` directory or extracts `chatjson.tar.gz` before running the analysis. 
 
 ```bash
 make paper
@@ -75,8 +75,6 @@ PDFs are written to `build/paper/plots/` using the manuscript's filenames. The a
 
 ### Verification
 
-The four question-length regression figures and Table 1's length baseline use the corrected token counts, so they can differ from the manuscript snapshot. Of the other figure panels, 28 match the manuscript PDFs at 65 DPI and 12 scatter panels are regenerated as vector PDFs with seeded confidence bands. See `build/paper/accuracy/paper_comparison.csv` for the comparison with the historical Table 1 values.
-
 To compare a plot group with a copy of the manuscript assets, install Poppler and pass its plot directory.
 
 ```bash
@@ -85,12 +83,7 @@ python -m reproduction.paper_figures controls --reference-dir "/path/to/paper/pl
 
 ### Refit the length-control regressions
 
-`make paper-lrt` refits all 28 runs from checksummed per-example features. Both the regression controls and Table 1's length baseline count tokens in the question text, excluding special tokens. A missing tokenizer stops the analysis. Regression tables and figure inputs are written under `build/paper/length_control/`. In the manifest, `archived_length_method` describes the saved input tables. New results record their method as `model_tokenizer`. [Regression manifest](reproduction/length_control_manifest.csv)
-
-The CoLA fits use the 8,551 training examples, and the ScienceQA fits use 2,144 text-only examples. The main likelihood-ratio figure uses token F1 ≥ 1.0 for Quoref text answers, and the main coefficient figure uses ≥ 0.5. Both use numeric matching for numeric answers. The appendix plots use the inputs recovered for the historical figures. The output CSV reports coefficient and likelihood-ratio p-values separately.
-
-To verify the 56 historical whitespace-based estimates, use the separate historical mode. Pass `--rebuild-from chatjson` to also rebuild the four recovered OLMo feature sets from their original answers.
-
+`make paper-lrt` refits all 28 runs from checksummed per-example features. Both the regression controls and Table 1's length baseline count tokens in the question text, excluding special tokens.
 ```bash
 python -m reproduction.length_control --historical
 ```
