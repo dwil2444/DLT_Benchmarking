@@ -299,7 +299,7 @@ fabric.properties
 models/*
 /portaloutputs/
 /chatjson/
-/chatjson.tar.gz
+/chatjson-full.tar.gz
 /outputs/
 /results_*/
 

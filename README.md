@@ -19,6 +19,8 @@ source .venv-repro/bin/activate
 python -m pip install -r reproduction/requirements.txt
 ```
 
+The QA length analyses use each model's pinned Hugging Face tokenizer. The workflow downloads and caches the tokenizer JSONs. Sign in with a Hugging Face account with access to the gated models, or use a cache that already contains those revisions. [Tokenizer revisions](reproduction/figure_inputs.json)
+
 ### Score a sentence
 
 ```python
@@ -39,7 +41,7 @@ print({"LACE-Core": core, "LACE-Full": full})
 | [`qa/`](qa), [`batched_qa/`](batched_qa), and [`batched_base_qa/`](batched_base_qa) | Model prompting and answer generation |
 | [`evaluations/`](evaluations) and [`utils/`](utils) | Evaluation, statistical analysis, and plotting |
 | [`reproduction/`](reproduction) | Experiment manifests, saved analysis inputs, and reference values for `make paper` |
-| [`legacy/`](legacy) | Historical experiment files and archived features for the standalone regression refit |
+| [`legacy/`](legacy) | Historical experiment files |
 
 New experiment runs write to `outputs/`. To run an older analysis target on archived experiment files, pass `EXPERIMENT_INPUT_DIR=legacy/outputs` to Make. The saved simplification scores for `benchmark_plots_only` are in `reproduction/features/`, and the GSM8K slope CSVs for `dual_space_plots_base_vs_instruct` are under `reproduction/reference/`. Pass the corresponding directory as `EXPERIMENT_INPUT_DIR`.
 
@@ -47,17 +49,7 @@ New experiment runs write to `outputs/`. To run an older analysis target on arch
 
 The simplification experiments use ASSET, the syntactic subset of ASSET-Ann, and WikiAuto. The QA experiments cover CoLA, Quoref, SuperGPQA, MMLU, DROP, ScienceQA, and GSM8K.
 
-The complete paper workflow uses **24 saved answer JSONs** from a separate answer bundle. From the repository root, package an existing `chatjson/` directory with the following command. Preserve the paths inside the bundle. The manifests, saved features, and verification inputs for `make paper` are under `reproduction/`. [Figure and answer manifest](reproduction/figure_inputs.json)
-
-```bash
-tar -czf chatjson.tar.gz chatjson/
-```
-
-`make answer_bundle` extracts the archive and verifies the required files against their SHA-256 checksums. If the answer directory already exists, it verifies it in place. For an archive or destination in another location, pass `ANSWER_ARCHIVE` or `ANSWER_DIR`.
-
-```bash
-make answer_bundle ANSWER_ARCHIVE="/path/to/chatjson.tar.gz" ANSWER_DIR="/path/to/answers"
-```
+The repository includes [`chatjson.tar.gz`](chatjson.tar.gz) with the **27 saved answer JSONs** required by the paper workflow. `make answer_bundle` extracts and verifies the files in `chatjson/`. The manifests, saved features, and verification inputs are under `reproduction/`. [Figure and answer manifest](reproduction/figure_inputs.json)
 
 ## Reproduce the paper results
 
@@ -74,33 +66,33 @@ PDFs are written to `build/paper/plots/` using the manuscript's filenames. The a
 | Make target | Experiment |
 | --- | --- |
 | `paper-simplification` | Human agreement and construct overlap on the simplification corpora |
-| `paper-length-plots` | Published likelihood-ratio and coefficient figures for the question-length control |
+| `paper-length-plots` | Likelihood-ratio and coefficient figures refit with each model's native tokenizer |
 | `paper-controls` | Likelihood-ratio and coefficient figures for mean dependency length, subordinate clause count, and mean T-unit length |
 | `paper-token-lengths` | Model-tokenizer length distributions |
 | `paper-surprisal` | Base and instruction-tuned peak-surprisal distributions |
 | `paper-slopes` | Surprisal regression fits, scatter panels, and dual-space plots |
-| `paper-accuracy` | Seeded hard-vs-random accuracy estimates and comparison with Table 1 |
+| `paper-accuracy` | Seeded hard-vs-random accuracy estimates with a model-tokenized length baseline |
 
 ### Verification
 
-In the verified environment, 32 generated figure panels match the manuscript PDFs when rendered at 65 DPI. The 12 scatter panels are regenerated as vector PDFs with seeded confidence bands. The seed-0 accuracy run is repeatable and matches 37 of the 72 historical Table 1 entries at the printed precision. See `build/paper/accuracy/paper_comparison.csv` for the per-entry comparison.
+The four question-length regression figures and Table 1's length baseline use the corrected token counts, so they can differ from the manuscript snapshot. Of the other figure panels, 28 match the manuscript PDFs at 65 DPI and 12 scatter panels are regenerated as vector PDFs with seeded confidence bands. See `build/paper/accuracy/paper_comparison.csv` for the comparison with the historical Table 1 values.
 
 To compare a plot group with a copy of the manuscript assets, install Poppler and pass its plot directory.
 
 ```bash
-python -m reproduction.paper_figures length-plots --reference-dir "/path/to/paper/plots"
+python -m reproduction.paper_figures controls --reference-dir "/path/to/paper/plots"
 ```
 
 ### Refit the length-control regressions
 
-`make paper-lrt` refits the regressions from checksummed per-example features and verifies all 56 entries from the earlier numerical tables. It writes results under `build/paper/length_control/`. The published plots are built by `paper-length-plots` from the historical summaries selected for those figures. [Regression manifest](reproduction/length_control_manifest.csv)
+`make paper-lrt` refits all 28 runs from checksummed per-example features. Both the regression controls and Table 1's length baseline count tokens in the question text, excluding special tokens. A missing tokenizer stops the analysis. Regression tables and figure inputs are written under `build/paper/length_control/`. In the manifest, `archived_length_method` describes the saved input tables. New results record their method as `model_tokenizer`. [Regression manifest](reproduction/length_control_manifest.csv)
 
-The archived length-control fits use whitespace counts of the question field. The CoLA fits use the 8,551 training examples, and the ScienceQA fits use 2,144 text-only examples. Figure 7's Quoref fits use token F1 ≥ 1.0 for text answers and numeric matching for numeric answers. Figures 8–10 use token F1 ≥ 0.5 for Quoref. The output CSV reports coefficient and likelihood-ratio p-values separately.
+The CoLA fits use the 8,551 training examples, and the ScienceQA fits use 2,144 text-only examples. The main likelihood-ratio figure uses token F1 ≥ 1.0 for Quoref text answers, and the main coefficient figure uses ≥ 0.5. Both use numeric matching for numeric answers. The appendix plots use the inputs recovered for the historical figures. The output CSV reports coefficient and likelihood-ratio p-values separately.
 
-The optional JSON rebuild checks the four recovered OLMo feature sets using the original answer files.
+To verify the 56 historical whitespace-based estimates, use the separate historical mode. Pass `--rebuild-from chatjson` to also rebuild the four recovered OLMo feature sets from their original answers.
 
 ```bash
-python -m reproduction.length_control --rebuild-from chatjson
+python -m reproduction.length_control --historical
 ```
 
 ## Citation

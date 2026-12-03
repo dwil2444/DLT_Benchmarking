@@ -30,7 +30,7 @@ init_dirs:
 ANSWER_DIR ?= chatjson
 ANSWER_ARCHIVE ?= chatjson.tar.gz
 
-.PHONY: answer_bundle paper paper-lrt paper-length-plots paper-simplification paper-surprisal paper-controls paper-token-lengths paper-slopes paper-accuracy
+.PHONY: answer_bundle prepare_answer_bundle paper paper-lrt paper-length-plots paper-simplification paper-surprisal paper-controls paper-token-lengths paper-slopes paper-accuracy
 answer_bundle:
 	@if [ ! -d "$(ANSWER_DIR)" ] && [ ! -f "$(ANSWER_ARCHIVE)" ]; then \
 		printf 'Error: answer directory "%s" and archive "%s" are missing.\n' "$(ANSWER_DIR)" "$(ANSWER_ARCHIVE)" >&2; \
@@ -38,13 +38,18 @@ answer_bundle:
 	fi
 	$(PYTHON) -m reproduction.answer_bundle --archive "$(ANSWER_ARCHIVE)" --answers-dir "$(ANSWER_DIR)"
 
-paper:
+prepare_answer_bundle:
 	@if [ ! -d "$(ANSWER_DIR)" ]; then \
 		$(MAKE) answer_bundle; \
-	fi && $(MAKE) paper-length-plots paper-simplification paper-controls paper-token-lengths paper-surprisal paper-slopes paper-accuracy
+	fi
+
+paper paper-lrt paper-length-plots paper-surprisal paper-slopes paper-accuracy: prepare_answer_bundle
+
+paper:
+	$(MAKE) paper-length-plots paper-simplification paper-controls paper-token-lengths paper-surprisal paper-slopes paper-accuracy
 
 paper-lrt:
-	MPLBACKEND=Agg $(PYTHON) -m reproduction.length_control --plots
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.length_control --plots --answers-dir "$(ANSWER_DIR)"
 
 paper-simplification:
 	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures simplification
@@ -56,7 +61,7 @@ paper-controls:
 	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures controls
 
 paper-length-plots:
-	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures length-plots
+	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures length-plots --answers-dir "$(ANSWER_DIR)"
 
 paper-token-lengths:
 	MPLBACKEND=Agg $(PYTHON) -m reproduction.paper_figures token-lengths

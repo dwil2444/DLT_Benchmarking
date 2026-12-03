@@ -9,6 +9,7 @@ import pandas as pd
 from evaluations.hard_vs_random import estimate_deltas
 from reproduction.artifacts import checked_path
 from reproduction.paper_figures import FIGURES, REPO_ROOT
+from reproduction.tokenizer_lengths import MODELS, question_token_lengths
 
 
 METRICS = ["dlt_core", "dlt_full", "tunit_len", "mdl", "sub_clause", "length"]
@@ -29,7 +30,6 @@ def score_questions(path: Path) -> pd.DataFrame:
         for doc in get_nlp().pipe(data["question"], batch_size=128)
     ]
     data[["tunit_len", "mdl", "sub_clause"]] = dependent
-    data["length"] = data["question"].str.split().str.len()
     return data
 
 
@@ -78,18 +78,18 @@ def run_accuracy(manifest: dict, answers: Path, output: Path) -> pd.DataFrame:
             data = features.loc[ids].copy()
             if data["question"].tolist() != [row["question"] for row in records]:
                 raise ValueError(f"Question text differs for {dataset} / {model}")
+            data["length"] = question_token_lengths(data["question"], model, manifest["token-lengths"]["tokenizers"])
             data["accuracy"] = [row["accuracy"] for row in records]
             summary, deltas = estimate_deltas(data, model, METRICS, config["top_p"], config["n_reps"], config["seed"])
             if len(summary) != len(METRICS):
                 raise ValueError(f"Missing metric results for {dataset} / {model}")
             deltas.to_csv(output / f"{dataset}_{model}_draws.csv", index=False)
-            summaries.append(summary.assign(dataset=dataset))
+            summaries.append(summary.assign(dataset=dataset, length_method=config["length_method"]))
             print(f"Finished {dataset} / {model}.", flush=True)
     return pd.concat(summaries, ignore_index=True)
 
 
 def write_table_rows(results: pd.DataFrame, path: Path) -> None:
-    labels = {"meta-llama": "LLaMA-3.1-8B", "mistralai": "Mistral-7B", "allenai": "OLMo-3-7B", "Qwen": "Qwen-2.5-7B"}
     with path.open("w", encoding="utf-8") as handle:
         for dataset, group in results.groupby("dataset", sort=False):
             handle.write(rf"\multicolumn{{7}}{{c}}{{{dataset}}}" + " \\\\\n")
@@ -104,7 +104,7 @@ def write_table_rows(results: pd.DataFrame, path: Path) -> None:
                     if shown_means[metric] == shown_means.max():
                         cell = rf"\rowmax{{{cell}}}"
                     cells.append(cell)
-                handle.write(" & ".join([labels[model], *cells]) + " \\\\\n")
+                handle.write(" & ".join([MODELS[model][0], *cells]) + " \\\\\n")
 
 
 def compare_table(results: pd.DataFrame, destination: Path) -> int:

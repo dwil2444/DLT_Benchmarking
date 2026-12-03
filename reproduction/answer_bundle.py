@@ -1,13 +1,15 @@
 """Install the saved answers used to reproduce the paper."""
 
 import argparse
+import csv
 import json
 from pathlib import Path, PurePosixPath
 import shutil
 import tarfile
 from tempfile import TemporaryDirectory
 
-from reproduction.paper_figures import FIGURES, paired_inputs
+from reproduction.artifacts import checked_path
+from reproduction.paper_figures import FIGURES
 
 
 def extract_bundle(archive_path: Path, staging: Path) -> None:
@@ -33,13 +35,29 @@ def extract_bundle(archive_path: Path, staging: Path) -> None:
                 raise ValueError(f"Expected a regular file or directory in the archive, got {member.name!r}")
 
 
-def install_bundle(archive: Path, destination: Path) -> None:
+def required_answers() -> dict:
     with FIGURES.open(encoding="utf-8") as handle:
         runs = json.load(handle)["surprisal"]
+    inputs = {run[mode]: run[f"{mode}_sha256"] for run in runs for mode in ("base", "instruct")}
+    with FIGURES.with_name("length_control_manifest.csv").open(newline="", encoding="utf-8") as handle:
+        for run in csv.DictReader(handle):
+            if run["answer_path"]:
+                path, digest = run["answer_path"], run["answer_sha256"]
+                if inputs.setdefault(path, digest) != digest:
+                    raise ValueError(f"Conflicting SHA-256 hashes for {path}")
+    return inputs
 
+
+def verify_answers(directory: Path, inputs: dict) -> None:
+    for path, digest in inputs.items():
+        checked_path(directory / path, digest)
+
+
+def install_bundle(archive: Path, destination: Path) -> None:
+    inputs = required_answers()
     if destination.exists() or destination.is_symlink():
         try:
-            paired_inputs(runs, destination)
+            verify_answers(destination, inputs)
         except (OSError, ValueError) as exc:
             raise ValueError(f"Existing bundle at {destination} failed verification. "
                              f"Choose a new ANSWER_DIR. {exc}") from exc
@@ -49,16 +67,16 @@ def install_bundle(archive: Path, destination: Path) -> None:
             staging = Path(temporary) / "chatjson"
             staging.mkdir()
             extract_bundle(archive, staging)
-            paired_inputs(runs, staging)
+            verify_answers(staging, inputs)
             try:
                 staging.rename(destination)
             except OSError:
                 if not destination.is_dir():
                     raise
                 # Another invocation may have installed the bundle first.
-                paired_inputs(runs, destination)
+                verify_answers(destination, inputs)
 
-    print(f"Verified {2 * len(runs)} paper answers in {destination}")
+    print(f"Verified {len(inputs)} paper answers in {destination}")
 
 
 def main() -> None:

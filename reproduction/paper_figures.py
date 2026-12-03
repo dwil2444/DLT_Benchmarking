@@ -95,26 +95,64 @@ def plot_lengths(manifest: dict, output: Path, answers: Path) -> list:
 
 def plot_length_controls(manifest: dict, output: Path, answers: Path) -> list:
     import matplotlib.pyplot as plt
+    import pandas as pd
 
+    from reproduction.length_control import fit_native_runs, read_runs, with_figure_features, write_results
     from utils.coef_plots import make_plots
     from utils.lrt_plot import generate_lrt_plot
 
-    runs = manifest["length-plots"]
-    inputs = [checked_path(REPO_ROOT / run["data"], run["sha256"]) for run in runs]
+    revisions = manifest["token-lengths"]["tokenizers"]
+    runs = read_runs()
+    results = fit_native_runs(runs, answers, revisions)
+    figure_results = fit_native_runs(with_figure_features(runs), answers, revisions)
+    keys = ["model", "dataset", "metric"]
+    with_variants = results.set_index(keys)
+    with_variants.update(figure_results.set_index(keys))
+    with_variants = with_variants.reset_index()
+    results_dir = output.parent / "length_control"
+    write_results(results, results_dir)
+    figure_data = results_dir / "figures"
+    figure_data.mkdir(exist_ok=True)
+
     output.mkdir(parents=True, exist_ok=True)
     figures = []
-    for run, data in zip(runs, inputs):
-        dest = output / run["figure"]
-        # Preserve the canvas and font settings used by each historical plot.
-        plt.switch_backend(run["backend"])
+    for spec in manifest["length-plots"]:
+        dest = output / spec["figure"]
+        reference = pd.read_csv(checked_path(REPO_ROOT / spec["data"], spec["sha256"]))
+        selected = with_variants if spec["use_figure_features"] else results
+        rows = selected[selected["table"] == spec["table"]]
+        data = figure_data / dest.with_suffix(".csv").name
+        write_length_plot_data(rows, reference, spec["kind"], data)
+        plt.switch_backend(spec["backend"])
         with plt.rc_context():
             plt.rcdefaults()
-            if run["kind"] == "lr":
-                generate_lrt_plot(str(data), str(dest))
+            if spec["kind"] == "lr":
+                generate_lrt_plot(str(data), str(dest), y_max=max(120.0, rows["lr"].max() * 1.05))
             else:
                 make_plots(str(data), str(output), dest.name, heatmap=False)
         figures.append(dest)
     return figures
+
+
+def write_length_plot_data(rows, reference, kind: str, path: Path) -> None:
+    from reproduction.length_control import ALPHA, METRICS
+
+    if kind == "lr":
+        columns = rows["dataset"] + "_" + rows["metric"].map(METRICS)
+        data = rows.assign(column=columns).pivot(index="model", columns="column", values="lr")
+        data = data.reindex(index=reference["Model"], columns=reference.columns[1:])
+        if data.isna().to_numpy().any():
+            raise ValueError(f"Missing tokenizer-based likelihood ratios for {path.name}")
+        data.to_csv(path)
+    else:
+        keys = ["Model", "Dataset", "Metric"]
+        data = rows.assign(Model=rows["model"], Dataset=rows["dataset"],
+                           Metric="LACE_" + rows["metric"].map(METRICS),
+                           Coefficient=rows["coefficient"], Significant=rows["coefficient_p"] < ALPHA)
+        data = reference[keys].merge(data[reference.columns], on=keys, how="left", validate="one_to_one")
+        if data["Coefficient"].isna().any():
+            raise ValueError(f"Missing tokenizer-based coefficients for {path.name}")
+        data.to_csv(path, index=False)
 
 
 def plot_slopes(manifest: dict, output: Path, answers: Path) -> list:
